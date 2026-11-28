@@ -1,0 +1,6 @@
+board:
+  name: ph_eio_config
+  full_name: PH Design Evo for Elide
+  vendor: phdesign
+  socs:
+    - name: nrf52840

@@ -1,0 +1,77 @@
+/* SPDX-License-Identifier: MIT */
+
+/dts-v1/;
+#include <nordic/nrf52840_qiaa.dtsi>
+#include <zephyr/dt-bindings/pwm/pwm.h>
+
+/ {
+    model = "PH Lite Receiver for Elide";
+    compatible = "phdesign,ph-lite-receiver";
+
+    chosen {
+        zephyr,code-partition = &code_partition;
+        zephyr,sram = &sram0;
+        zephyr,flash = &flash0;
+        zephyr,entropy = &rng;
+    };
+
+    elide_hid: elide-hid {
+        compatible = "zephyr,hid-device";
+        label = "Elide Receiver Raw HID";
+        in-report-size = <64>;
+        in-polling-period-us = <1000>;
+        out-report-size = <64>;
+        out-polling-period-us = <1000>;
+    };
+
+    elide_keyboard_hid: elide-keyboard-hid {
+        compatible = "zephyr,hid-device";
+        label = "Elide Receiver Keyboard";
+        protocol-code = "keyboard";
+        in-report-size = <14>;
+        in-polling-period-us = <1000>;
+    };
+
+    pwm-leds {
+        compatible = "pwm-leds";
+        receiver_led: status {
+            pwms = <&pwm0 0 PWM_MSEC(1) PWM_POLARITY_NORMAL>;
+        };
+    };
+};
+
+&pinctrl {
+    receiver_pwm_default: receiver-pwm-default {
+        group1 { psels = <NRF_PSEL(PWM_OUT0, 0, 15)>; };
+    };
+};
+
+&pwm0 {
+    status = "okay";
+    pinctrl-0 = <&receiver_pwm_default>;
+    pinctrl-names = "default";
+};
+
+&rng { status = "okay"; };
+
+zephyr_udc0: &usbd { status = "okay"; };
+
+&flash0 {
+    partitions {
+        compatible = "fixed-partitions";
+        #address-cells = <1>;
+        #size-cells = <1>;
+
+        code_partition: partition@26000 {
+            reg = <0x26000 0xc6000>;
+        };
+
+        storage_partition: partition@ec000 {
+            reg = <0xec000 0x8000>;
+        };
+
+        boot_partition: partition@f4000 {
+            reg = <0xf4000 0xc000>;
+        };
+    };
+};

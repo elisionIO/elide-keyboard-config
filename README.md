@@ -33,7 +33,7 @@ uses PWM on P0.15, and it uses the same application and Settings partition bound
 | Fn | Z / R | Toggle RGB / restart |
 | Fn + B | Tab / Q / W / E | Toggle output / BLE / 2.4G / USB |
 | Fn + B | 1 through 5 / Backspace | Select BLE profile / clear its bond |
-| Fn + B | R / Enter | Enter the board UF2 bootloader / power off on battery when Enter is released |
+| Fn + B | R / Enter | Enter the board UF2 bootloader / soft off when Enter is released, on battery or USB |
 | Fn + X | U / I, O / P, [ / ] | Adjust hue, saturation and effect |
 | Fn + X | J / K, L / ; | Adjust brightness and speed |
 

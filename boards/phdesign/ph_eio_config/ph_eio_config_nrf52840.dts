@@ -8,6 +8,8 @@
 
 #include <nordic/nrf52840_qiaa.dtsi>
 #include <dt-bindings/led/led.h>
+#include <zephyr/dt-bindings/adc/nrf-saadc.h>
+#include "ph_eio_config.keymap"
 
 / {
     model = "PH Design Evo for Elide";
@@ -17,6 +19,12 @@
         zephyr,code-partition = &code_partition;
         zephyr,sram = &sram0;
         zephyr,flash = &flash0;
+    };
+
+    zephyr,user {
+        elide-wake-row = <2>;
+        elide-wake-column = <12>;
+        io-channels = <&adc 0>;
     };
 
     elide_hid: elide-hid {
@@ -31,6 +39,7 @@
     elide_keyboard_hid: elide-keyboard-hid {
         compatible = "zephyr,hid-device";
         label = "Elide Keyboard";
+        protocol-code = "keyboard";
         in-report-size = <14>;
         in-polling-period-us = <1000>;
     };
@@ -54,7 +63,7 @@
         debounce-down-ms = <2>;
         debounce-up-ms = <6>;
         poll-period-us = <1000>;
-        settle-time-us = <5>;
+        settle-time-us = <2>;
         actual-key-mask = <0x1f 0x17 0x1f 0x0f 0x0f 0x0f 0x1f
                            0x0f 0x0f 0x0f 0x1f 0x1f 0x1f 0x1b>;
         wakeup-source;
@@ -65,14 +74,31 @@
         regulator-name = "PH Evo RGB";
         enable-gpios = <&gpio0 27 GPIO_ACTIVE_HIGH>;
         startup-delay-us = <5000>;
-        status = "disabled";
+        status = "okay";
     };
 
-    imu_power: regulator-imu {
-        compatible = "regulator-fixed";
-        regulator-name = "PH Evo IMU";
+    imu_power: imu-power {
+        compatible = "power-domain-gpio";
         enable-gpios = <&gpio0 30 GPIO_ACTIVE_HIGH>;
-        status = "disabled";
+        startup-delay-us = <5000>;
+        #power-domain-cells = <0>;
+        zephyr,pm-device-runtime-auto;
+    };
+};
+
+&adc {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    status = "okay";
+
+    channel@0 {
+        reg = <0>;
+        zephyr,gain = "ADC_GAIN_1_2";
+        zephyr,reference = "ADC_REF_INTERNAL";
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,input-positive = <NRF_SAADC_VDDHDIV5>;
+        zephyr,resolution = <12>;
+        zephyr,oversampling = <4>;
     };
 };
 
@@ -94,9 +120,23 @@ zephyr_udc0: &usbd {
         };
     };
 
+    ph_eio_spi_sleep: ph-eio-spi-sleep {
+        group1 {
+            psels = <NRF_PSEL(SPIM_MOSI, 1, 2) NRF_PSEL(SPIM_SCK, 1, 3)>;
+            low-power-enable;
+        };
+    };
+
     ph_eio_i2c_default: ph-eio-i2c-default {
         group1 {
             psels = <NRF_PSEL(TWIM_SDA, 1, 12) NRF_PSEL(TWIM_SCL, 1, 11)>;
+        };
+    };
+
+    ph_eio_i2c_sleep: ph-eio-i2c-sleep {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 1, 12) NRF_PSEL(TWIM_SCL, 1, 11)>;
+            low-power-enable;
         };
     };
 };
@@ -104,8 +144,9 @@ zephyr_udc0: &usbd {
 &spi1 {
     compatible = "nordic,nrf-spim";
     pinctrl-0 = <&ph_eio_spi_default>;
-    pinctrl-names = "default";
-    status = "disabled";
+    pinctrl-1 = <&ph_eio_spi_sleep>;
+    pinctrl-names = "default", "sleep";
+    status = "okay";
 
     led_strip: ws2812@0 {
         compatible = "worldsemi,ws2812-spi";
@@ -116,22 +157,25 @@ zephyr_udc0: &usbd {
         spi-zero-frame = <0x40>;
         color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;
         vin-supply = <&rgb_power>;
-        status = "disabled";
+        status = "okay";
     };
 };
 
 &i2c0 {
     compatible = "nordic,nrf-twim";
     pinctrl-0 = <&ph_eio_i2c_default>;
-    pinctrl-names = "default";
-    status = "disabled";
+    pinctrl-1 = <&ph_eio_i2c_sleep>;
+    pinctrl-names = "default", "sleep";
+    zephyr,pm-device-runtime-auto;
+    status = "okay";
 
     imu: lis2dh@19 {
-        compatible = "st,lis2dh12";
+        compatible = "st,lis2dh12", "st,lis2dh";
         reg = <0x19>;
         irq-gpios = <&gpio1 13 GPIO_ACTIVE_HIGH>, <&gpio1 15 GPIO_ACTIVE_HIGH>;
-        vin-supply = <&imu_power>;
-        status = "disabled";
+        power-domains = <&imu_power>;
+        zephyr,pm-device-runtime-auto;
+        status = "okay";
     };
 };
 

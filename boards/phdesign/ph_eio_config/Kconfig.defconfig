@@ -1,0 +1,15 @@
+if BOARD_PH_EIO_CONFIG && BT
+
+config BT_DEVICE_NAME
+	default "PH Evo Elide"
+
+config BT_DEVICE_APPEARANCE
+	default 961
+
+config BT_ID_MAX
+	default 5
+
+config BT_MAX_PAIRED
+	default 5
+
+endif

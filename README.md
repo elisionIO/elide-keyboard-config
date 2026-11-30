@@ -9,17 +9,35 @@ archive. [PH Design source](https://github.com/ph-design/ph_lite-zmk-config/tree
 | File | Purpose |
 | --- | --- |
 | [Board DTS](boards/phdesign/ph_eio_config/ph_eio_config_nrf52840.dts) | Board wiring, matrix debounce, USB endpoints and Flash partitions |
-| [Default keymap](boards/phdesign/ph_eio_config/keymap.c) | Base, Fn and Arrows bindings indexed by matrix position |
+| [Default keymap](boards/phdesign/ph_eio_config/ph_eio_config.keymap) | Five Devicetree layers indexed by matrix position |
 | [Physical layout](boards/phdesign/ph_eio_config/layout.json) | 62 physical keys in Evo order, with coordinates and LED indices. Dimensions are in hundredths of one key unit. |
 
 The matrix has five rows and fourteen columns. The bootloader expects application data at
 `0x26000`. Settings occupy `0xEC000–0xF3FFF` and the bootloader occupies `0xF4000–0xFFFFF`.
 Elide uses its own Settings keys, with the PH Evo NVS record format on this shared partition.
 
-This build provides a USB NKRO keyboard and modifiers alongside the
-vendor HID configuration interface. Fn is at matrix row 4, column 11. The arrow toggle is at row 3,
-column 13. The Fn bindings for reset, Studio unlock, RGB and wireless control are currently inert.
-The RGB and LIS2DH wiring is recorded in the board file for later bring-up, with those devices disabled.
+The keyboard provides USB NKRO and Raw HID configuration. Elide's BLE, ESB and combined
+profiles use this same board description. Fn is at matrix row 4, column 11. The arrow toggle is at row 3,
+column 13.
+The RGB strip uses the layout's LED indices and starts off with fresh Settings. The native LIS2DH
+driver uses a GPIO power domain. Tap and carry guard can enable sampling. Enter at row 2,
+column 12 and USB VBUS can wake the board from System OFF.
+
+The `ph_lite_receiver/nrf52840` target exposes the ESB receiver over USB HID. Its status LED
+uses PWM on P0.15, and it uses the same application and Settings partition boundaries.
+
+## PH Evo shortcuts
+
+| Hold | Key | Action |
+| --- | --- | --- |
+| Fn | Z / R | Toggle RGB / restart |
+| Fn + B | Tab / Q / W / E | Toggle output / BLE / 2.4G / USB |
+| Fn + B | 1 through 5 / Backspace | Select BLE profile / clear its bond |
+| Fn + B | R / Enter | Enter the board UF2 bootloader / power off on battery when Enter is released |
+| Fn + X | U / I, O / P, [ / ] | Adjust hue, saturation and effect |
+| Fn + X | J / K, L / ; | Adjust brightness and speed |
+
+The combined profile supports all three output selections. RGB shortcuts apply changes in RAM.
 
 ## Build with Elide
 
@@ -30,6 +48,7 @@ Run the following from the west workspace root in PowerShell.
 ```powershell
 $boardRoot = (Resolve-Path ./ph_eio_config).Path
 west build -b ph_eio_config/nrf52840 -s elide -d build-ph-eio -- "-DBOARD_ROOT=$boardRoot"
+west build -b ph_lite_receiver/nrf52840 -s elide -d build-ph-lite-receiver -- "-DBOARD_ROOT=$boardRoot"
 ```
 
 The build uses the PH Evo USB IDs and generates `build-ph-eio/zephyr/zephyr.uf2`.

@@ -48,3 +48,4 @@ CONFIG_NVS_LOOKUP_CACHE=y
 CONFIG_NVS_LOOKUP_CACHE_SIZE=256
 # Logging has no backend in production builds; keep only warnings.
 CONFIG_LOG_DEFAULT_LEVEL=1
+CONFIG_ELIDE_UNLOCK=y

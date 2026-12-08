@@ -46,6 +46,4 @@ CONFIG_ELIDE_BATTERY_RGB_SAG_MV=180
 # Settings lookups walk the NVS allocation table on every read without this cache.
 CONFIG_NVS_LOOKUP_CACHE=y
 CONFIG_NVS_LOOKUP_CACHE_SIZE=256
-# Logging has no backend in production builds; keep only warnings.
-CONFIG_LOG_DEFAULT_LEVEL=1
 CONFIG_ELIDE_UNLOCK=y

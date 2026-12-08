@@ -4,6 +4,13 @@ config ELIDE_PRODUCT_NAME
 	string
 	default "PH60 SC2 EVO"
 
+if LOG
+
+config LOG_DEFAULT_LEVEL
+	default 1
+
+endif # LOG
+
 if BT
 
 config BT_DEVICE_NAME

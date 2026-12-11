@@ -53,4 +53,33 @@ west build -b ph_lite_receiver/nrf52840 -s elide -d build-ph-lite-receiver -- "-
 
 The build uses the PH Evo USB IDs and generates `build-ph-eio/zephyr/zephyr.uf2`.
 
+## Firmware artifacts and OTA catalog
+
+`.github/workflows/build.yml` builds Elide for both boards and publishes the OTA catalog.
+
+| Trigger | Channel | Version | Tag |
+| --- | --- | --- | --- |
+| Pull request from this repository | dev | `dev.<PR>.<run>` | `dev-pr<PR>-run<run>` (prerelease) |
+| Push to `main` | dev | `dev.main.<run>` | `dev-main-run<run>` (prerelease) |
+| Manual `workflow_dispatch` | release | `MAJOR.MINOR.PATCH` | `v<version>` |
+
+Run a release from the Actions tab: open the workflow, choose **Run workflow**, fill in `version`
+(`MAJOR.MINOR.PATCH`), optionally `elide-ref` (default `main`; pin a SHA or tag for a release) and
+`allow-overwrite` to replace an existing version. Pull requests from forks are skipped entirely.
+
+Packages use the `open` policy, so no signing key is involved. The catalog and the packages live on
+the `releases` branch, which only the workflow writes:
+
+- Catalog: `https://raw.githubusercontent.com/elisionIO/eio-keyboard-config/releases/releases.json`
+- Package: `https://raw.githubusercontent.com/elisionIO/eio-keyboard-config/releases/firmware/<name>.app.uf2`
+- Downloads: `https://github.com/elisionIO/eio-keyboard-config/releases`
+
+The catalog is schema 1 and stays readable by the current Elide updater. It adds `channel`,
+`imageSha256`, `elideCommit`, `elideInitCommit`, `configCommit`, `profile` and `createdAt`; the
+updater ignores unknown keys. Dev entries keep only the latest run per source (a pull request number
+or `main`) with at most eight in total, while releases are kept forever.
+
+The repository must be public for the catalog URLs to resolve, and the `EIO_READ_TOKEN` secret must
+exist so the workflow can check out `elisionIO/elide` and `elisionIO/elide-init`.
+
 The board data adapted from PH Design is covered by the [MIT license](LICENSE).

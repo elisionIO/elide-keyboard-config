@@ -1,0 +1,21 @@
+# CI filters by event: pull_request and push to main build the dev profile,
+# workflow_dispatch builds the release profile.
+include:
+  - board: ph_eio_config/nrf52840
+    profile: dev
+    channel: dev
+    package: true
+    artifact-name: Elide-PH-Evo-dev
+  - board: ph_eio_config/nrf52840
+    profile: release
+    channel: release
+    package: true
+    artifact-name: Elide-PH-Evo-release
+  - board: ph_lite_receiver/nrf52840
+    profile: dev
+    package: false
+    artifact-name: Elide-PH-Lite-Receiver-dev
+  - board: ph_lite_receiver/nrf52840
+    profile: release
+    package: false
+    artifact-name: Elide-PH-Lite-Receiver-release

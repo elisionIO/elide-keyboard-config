@@ -35,6 +35,8 @@
 | `actions/create-github-app-token` v3 的入参是 `client-id`（`app-id` 已标弃用）与 `private-key`，输出 `token` | action 仓库 README 与源码 |
 | fork PR 拿不到仓库 secret | GitHub Actions 行为 |
 | job 级 `concurrency` 与矩阵实例共用同一组时，同组最多一个运行加一个等待，新排队者会顶掉已有的等待者 | GitHub 文档；两次真实运行的 job 注解 "Canceling since a higher priority waiting request for build-refs/heads/main exists" |
+| `west packages pip --install` 不在 venv 里会 `die`（`FATAL ERROR: Running pip install outside of a virtual environment`），需加 `--ignore-venv-check` | Zephyr `41d10b5` 的 `scripts/west_commands/packages.py:23-24,100-106,160-161`；run #3 attempt 2 两个 build job 第 8 步日志 |
+| `actions/checkout` v7、`actions/cache` v6、`actions/setup-python` v7 的 `action.yml` 都是 `using: node24`，用到的入参（`persist-credentials`、`repository`、`ref`、`path`、`token`、`python-version`、`key`）都还在；checkout v7 的 fork PR 拦截只对 `pull_request_target` 与 `workflow_run` 生效 | 三个 action 仓库对应 tag 的 `action.yml`；各仓库 release 说明；`gh api repos/actions/<name>/tags` |
 
 ## 4. 架构
 
@@ -141,17 +143,17 @@ include:
 4. `Set up Python`：`python-version` 钉 `3.12`。
 5. `Cache Zephyr SDK`：缓存 `${{ runner.temp }}/zephyr-sdk-1.0.1`，key `zephyr-sdk-1.0.1-linux-x86_64`；`cache-hit` 输出供下一步判断。
 6. `Cache west workspace`：缓存 `.west`、`zephyr`、`modules`，key 以 `elide/west.yml` 的哈希为后缀。
-7. `Set up toolchain and workspace`：缓存未命中时在子 shell 里下载两个归档与 `sha256.sum`、逐个核对 sha256、各自解压后把工具链移到 `<sdk>/gnu/arm-zephyr-eabi`（不假设归档顶层布局）；随后 `pip install west==1.5.0`、写 `ZEPHYR_SDK_INSTALL_DIR`、`.west` 不存在时 `west init -l elide`、`west update`、`west packages pip --install`，最后 `pip install protobuf==5.29.6 grpcio-tools==1.68.0 grpcio==1.86.0`（放最后以免被上一步覆盖）。
+7. `Set up toolchain and workspace`：缓存未命中时在子 shell 里下载两个归档与 `sha256.sum`、逐个核对 sha256、各自解压后把工具链移到 `<sdk>/gnu/arm-zephyr-eabi`（不假设归档顶层布局）；随后 `pip install west==1.5.0`、写 `ZEPHYR_SDK_INSTALL_DIR`、`.west` 不存在时 `west init -l elide`、`west update`、`west packages pip --install --ignore-venv-check`，最后 `pip install protobuf==5.29.6 grpcio-tools==1.68.0 grpcio==1.86.0`（放最后以免被上一步覆盖）。
 8. `West build`：`west build -b <board> -s elide -d build-<artifact-name> -- -DBOARD_ROOT=$GITHUB_WORKSPACE -DELIDE_PROFILE=<profile> -Dnanopb_PROTOC_PATH=$GITHUB_WORKSPACE/modules/lib/nanopb/generator/protoc -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`。
 
-编译结果留在 runner 的 `build-<artifact-name>/` 里，不上传。`west packages pip --install` 是 Zephyr 提供的 west 扩展命令，只能在已初始化的 workspace 里运行。
+编译结果留在 runner 的 `build-<artifact-name>/` 里，不上传。`west packages pip --install` 是 Zephyr 提供的 west 扩展命令，只能在已初始化的 workspace 里运行；不在 venv 里（`sys.prefix == sys.base_prefix`）会直接 `die`，所以 CI 里加 `--ignore-venv-check`（该 flag 的 help 写明是给没有 venv 的 CI 环境用的）。
 
 ### 6.3 版本锁定
 
 | 对象 | 锁定值 | 依据 |
 | --- | --- | --- |
 | runner 镜像 | `ubuntu-24.04` | 不用会漂移的 `ubuntu-latest` |
-| Python | `3.12`（`actions/setup-python` v5） | 钉 minor，补丁号漂移不影响构建产物 |
+| Python | `3.12`（`actions/setup-python` v7） | 钉 minor，补丁号漂移不影响构建产物 |
 | `west` | `1.5.0` | 本地 venv 实测；PyPI 最新即 1.5.0 |
 | `protobuf` | `5.29.6` | 本地 venv 实测 |
 | `grpcio-tools` | `1.68.0` | 本地 venv 实测；它要求 `protobuf>=5.26.1,<6.0dev` |
@@ -174,7 +176,7 @@ include:
 - 仓库 secret：`EIO_APP_CLIENT_ID`、`EIO_APP_PRIVATE_KEY`，来自装在 `elisionIO/elide` 上的 GitHub App（Contents: Read）。App 只用于签发检出 elide 的只读 token。
 - workflow `permissions: contents: read`，没有 job 需要写权限。
 - 不引入签名密钥。
-- action 固定到 commit SHA：checkout `11d5960a326750d5838078e36cf38b85af677262`（v4）、create-github-app-token `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc`（v3）、setup-python `a26af69be951a213d495a4c3e4e4022e16d87065`（v5）、cache `0057852bfaa89a56745cba8c7296529d2fc39830`（v4）。
+- action 固定到 commit SHA：checkout `3d3c42e5aac5ba805825da76410c181273ba90b1`（v7）、create-github-app-token `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc`（v3）、setup-python `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`（v7）、cache `55cc8345863c7cc4c66a329aec7e433d2d1c52a9`（v6）。checkout、cache、setup-python 已升到 node24 运行时的大版本；旧的 v4/v5 是 node20，runner 会提示弃用。
 
 ## 8. 失败处理
 

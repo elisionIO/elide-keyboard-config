@@ -119,14 +119,3 @@
         };
     };
 };
-
-#undef KEEP
-#undef BLACK
-#undef GAP
-#undef ORANGE
-#undef RED
-#undef BLUE
-#undef GREEN
-#undef GOLD
-#undef PURPLE
-#undef WHITE

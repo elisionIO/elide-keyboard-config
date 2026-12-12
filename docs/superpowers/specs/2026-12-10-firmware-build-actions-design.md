@@ -1,7 +1,7 @@
 # 固件 Action 编译（设计）
 
 日期：2026-12-10（2026-12-12 按当前实现改写）
-范围：eio-keyboard-config。只编译 elide 固件，不打包、不发布。
+范围：elide-keyboard-config。只编译 elide 固件，不打包、不发布。
 
 ## 1. 目标
 
@@ -34,13 +34,14 @@
 | runner 预装 `yq` 4.54.3 | runner 镜像；本机没有 `yq`，矩阵表达式未本地校验 |
 | `actions/create-github-app-token` v3 的入参是 `client-id`（`app-id` 已标弃用）与 `private-key`，输出 `token` | action 仓库 README 与源码 |
 | fork PR 拿不到仓库 secret | GitHub Actions 行为 |
+| job 级 `concurrency` 与矩阵实例共用同一组时，同组最多一个运行加一个等待，新排队者会顶掉已有的等待者 | GitHub 文档；两次真实运行的 job 注解 "Canceling since a higher priority waiting request for build-refs/heads/main exists" |
 
 ## 4. 架构
 
 ### 4.1 文件
 
 ```
-eio-keyboard-config（公开）
+elide-keyboard-config（公开）
 ├─ build.yaml                     构建矩阵
 ├─ .github/workflows/build.yml    matrix + build 两个 job，只编译
 ├─ scripts/catalog.py             OTA 目录维护脚本（保留，CI 不调用）
@@ -112,7 +113,8 @@ include:
 ### 5.3 并发与权限
 
 - workflow 默认 `permissions: contents: read`；没有 job 声明写权限。
-- `build` job：`concurrency` 以 `build-${{ github.ref }}` 为组并开 `cancel-in-progress`，`fail-fast: false`，一块板失败不影响另一块。
+- `concurrency` 在 workflow 级：组名 `${{ github.workflow }}-${{ github.ref }}`，开 `cancel-in-progress`——新 push 取消同一 ref 的旧 run，一次 run 内的矩阵实例互不干扰。组名不能只按 ref 写在矩阵 job 上，否则同一次 run 的两个实例会落进同一组、互相取消（见 §9）。
+- `build` job：`fail-fast: false`，一块板失败不影响另一块。
 - 两个 job 都用 `runs-on: ubuntu-24.04`，不用 `ubuntu-latest`（会随镜像推进漂移）。
 
 ### 5.4 未使用的输入与字段
@@ -184,8 +186,9 @@ include:
 ## 9. 验收
 
 - 已做（本地）：`yaml.safe_load` 解析 workflow，确认两个 job、10 个步骤；三个 `run` 块逐个 `bash -n` 通过；`python scripts/test_catalog.py` 7 个用例通过。
-- 未做：没有在真实 runner 上跑过；GitHub App 未建、两个 secret 未配；本机无 `yq`，矩阵表达式未本地校验。
-- 第一次实跑要确认：PR 路径两个板都编译成功；`workflow_dispatch` 走 release profile；第二次运行 SDK 缓存命中；`elide-ref` 指定 SHA 或 tag 时检出的是该 ref。
+- 已在真实 runner 上跑过两次（`9797e71` 与 `fd0c9ed` 的 push）：`matrix` job 成功；两个 `build` job 每次只有一个能跑，另一个被取消，原因是 job 级 concurrency 让两个矩阵实例共用一组；能跑的那个分别在 `Checkout elide`（缺 token）与 `Mint GitHub App token`（`client-id` 为空）失败。
+- 未做：GitHub App 未建、两个 secret 未配，所以还没有一次成功的编译；本机无 `yq`，矩阵表达式未本地校验。
+- 修好 concurrency 并配上凭据后要确认：PR 路径两个板都编译成功；`workflow_dispatch` 走 release profile；第二次运行 SDK 缓存命中；`elide-ref` 指定 SHA 或 tag 时检出的是该 ref。
 
 ## 10. 文档与仓库改动
 

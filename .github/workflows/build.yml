@@ -21,6 +21,10 @@ on:
         default: false
         type: boolean
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -58,9 +62,6 @@ jobs:
     needs: matrix
     if: needs.matrix.outputs.has_valid_build_matrix == 'true'
     runs-on: ubuntu-24.04
-    concurrency:
-      group: build-${{ github.ref }}
-      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.matrix.outputs.build_matrix) }}

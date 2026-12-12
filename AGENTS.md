@@ -1,4 +1,4 @@
-# eio-keyboard-config 开发约定
+# elide-keyboard-config 开发约定
 
 elisionIO（绎零）的 Zephyr 板级描述仓库，只放 DTS、默认键位、物理配列和板级 Kconfig，不放应用代码。仓库曾名 ph_eio_config，`west build -b` 的目标名仍是 `ph_eio_config/nrf52840` 和 `ph_lite_receiver/nrf52840`。每次迭代先核实 `git rev-parse --show-toplevel` 指向本仓库，并检查工作树。
 

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 在 eio-keyboard-config 里维护一条只编译的 GitHub Actions 流水线：按事件选 profile，从 `build.yaml` 读矩阵，用 GitHub App 安装 token 只读检出 elide，在 ubuntu-24.04 runner 上装 Zephyr SDK 1.0.1 与 west，逐个板目标 `west build`。不打包、不发布。
+**Goal:** 在 elide-keyboard-config 里维护一条只编译的 GitHub Actions 流水线：按事件选 profile，从 `build.yaml` 读矩阵，用 GitHub App 安装 token 只读检出 elide，在 ubuntu-24.04 runner 上装 Zephyr SDK 1.0.1 与 west，逐个板目标 `west build`。不打包、不发布。
 
 **Architecture:** 两个 job。`matrix` 用 yq 读 `build.yaml` 生成矩阵；`build` 按矩阵逐条编译，共 8 步，工具链与 west 工作区走缓存，编译结果不上传。
 
@@ -10,7 +10,7 @@
 
 规格：`docs/superpowers/specs/2026-12-10-firmware-build-actions-design.md`。
 
-**状态：** Task 1–3 的产物已在工作树里，尚未提交；Task 4 的 runner 实跑还没做，GitHub App 与两个 secret 也还没建。
+**状态：** Task 1–3 的产物已推送（`fd0c9ed`）；Task 4 已实跑两次，都因凭据缺失失败，并暴露出 job 级 concurrency 让两个矩阵实例互相取消，现已改为 workflow 级；GitHub App 与两个 secret 还没建。
 
 ## Global Constraints
 
@@ -108,6 +108,10 @@ on:
         default: false
         type: boolean
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -145,9 +149,6 @@ jobs:
     needs: matrix
     if: needs.matrix.outputs.has_valid_build_matrix == 'true'
     runs-on: ubuntu-24.04
-    concurrency:
-      group: build-${{ github.ref }}
-      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.matrix.outputs.build_matrix) }}

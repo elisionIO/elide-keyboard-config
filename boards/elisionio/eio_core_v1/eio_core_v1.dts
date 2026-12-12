@@ -10,6 +10,7 @@
 #include <dt-bindings/led/led.h>
 #include <zephyr/dt-bindings/adc/nrf-saadc.h>
 #include "eio_core_v1.keymap"
+#include "eio_core_v1_layout.dtsi"
 
 / {
     model = "PH Design Evo for Elide";

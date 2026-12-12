@@ -10,7 +10,7 @@ archive. [PH Design source](https://github.com/ph-design/ph_lite-zmk-config/tree
 | --- | --- |
 | [Board DTS](boards/elisionio/eio_core_v1/eio_core_v1.dts) | Board wiring, matrix debounce, USB endpoints and Flash partitions |
 | [Default keymap](boards/elisionio/eio_core_v1/eio_core_v1.keymap) | Five Devicetree layers indexed by matrix position |
-| [Physical layout](boards/elisionio/eio_core_v1/layout.json) | 62 physical keys in Evo order, with coordinates and LED indices. Dimensions are in hundredths of one key unit. |
+| [Physical layout](boards/elisionio/eio_core_v1/eio_core_v1_layout.dtsi) | 62 physical keys in Evo order, with coordinates, LED order and key-to-LED links. Dimensions are in hundredths of one key unit. |
 
 The matrix has five rows and fourteen columns. The bootloader expects application data at
 `0x26000`. Settings occupy `0xEC000–0xF3FFF` and the bootloader occupies `0xF4000–0xFFFFF`.
@@ -19,7 +19,7 @@ Elide uses its own Settings keys, with the PH Evo NVS record format on this shar
 The keyboard provides USB NKRO and Raw HID configuration. Elide's BLE, ESB and combined
 profiles use this same board description. Fn is at matrix row 4, column 11. The arrow toggle is at row 3,
 column 13.
-The RGB strip uses the layout's LED indices and starts off with fresh Settings. The native LIS2DH
+The RGB strip uses the layout's LED order and starts off with fresh Settings. The native LIS2DH
 driver uses a GPIO power domain. Tap and carry guard can enable sampling. Enter at row 2,
 column 12 and USB VBUS can wake the board from System OFF.
 

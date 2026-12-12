@@ -5,8 +5,7 @@ elisionIO（绎零）的 Zephyr 板级描述仓库，只放 DTS、默认键位�
 ## 项目关系
 
 - elide 是应用固件，经 `-DBOARD_ROOT` 读取本仓库。elide 自己不定义分区：应用 `0x26000`、设置 `0xEC000–0xF4000`、引导 `0xF4000–0x100000` 都来自这里的 DTS。
-- elide 的 `scripts/generate_led_map.py` 读取 `boards/elisionio/eio_core_v1/layout.json` 生成 `elide_led_map.h`。
-- elide-link 不读取本仓库，它维护自己的配列副本 `src/protocol/layouts/eio_core_v1.json`。改 `layout.json` 后要手动同步那份副本。
+- 物理配列写在 `boards/elisionio/eio_core_v1/eio_core_v1_layout.dtsi`，用 elide 的 `elision,keyboard-layout` 系列绑定；elide 启动时解析，Link 直接读设备上报的描述。板级仓库不再有 JSON，也没有生成脚本。
 - 键位文件依赖 elide 的 `include/zephyr/dt-bindings/elide/keymap.h`（`ELIDE_KEY_*`）和 `dts/bindings/input/elision,keymap.yaml`。
 
 ## 结构
@@ -15,7 +14,7 @@ elisionIO（绎零）的 Zephyr 板级描述仓库，只放 DTS、默认键位�
 | --- | --- |
 | `boards/elisionio/eio_core_v1/eio_core_v1.dts` | 矩阵、RGB、IMU、USB、分区 |
 | `boards/elisionio/eio_core_v1/eio_core_v1.keymap` | 五层默认键位 |
-| `boards/elisionio/eio_core_v1/layout.json` | 62 键物理配列、LED 序号、按层灯光 |
+| `boards/elisionio/eio_core_v1/eio_core_v1_layout.dtsi` | 62 键物理配列、LED 序号、键↔灯关系、按层灯光 |
 | `boards/elisionio/eio_core_v1/` 其余文件 | 板级默认、USB ID、产品名 |
 | `boards/elisionio/ph_lite_receiver/` | 2.4 GHz 接收器板 |
 
@@ -54,7 +53,7 @@ west build -b ph_lite_receiver -s elide -d build-ph-lite-receiver -- "-DBOARD_RO
 - 最终仓库必须结构化。这里只放板级数据，应用逻辑留在 elide；两个板目标各自一个目录，互不引用。
 - 分区边界在两个 DTS 里各写一次，必须一致。
 - `CONFIG_NVS_DATA_CRC=n` 是共享 PH Evo NVS 记录格式的前提，不要改。
-- `layout.json` 的坐标单位是百分之一键宽，LED 序号不是按行顺序递增。改配列时 `layout.json`、`.keymap` 和 DTS 里的 `actual-key-mask` 要一起改。
+- 配列的坐标单位是 `unit`（百分之一键宽），LED 序号不是按行顺序递增，键↔灯关系只在 `leds` 一侧声明。改配列时 `eio_core_v1_layout.dtsi`、`.keymap` 和 DTS 里的 `actual-key-mask` 要一起改。
 - 矩阵是 5 行 14 列的稀疏配列，不要按满格填充。
 - USB VID/PID 只在板级 defconfig 里设置；elide 的默认值是 0，缺了 USB 不会启用。
 - elide 只对 `eio_core_v1` 自动合并 `boards/dual.conf`，接收器不要加。

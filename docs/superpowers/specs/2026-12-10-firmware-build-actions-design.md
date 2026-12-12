@@ -108,11 +108,11 @@ include:
     channel: release
     package: true
     artifact-name: Elide-PH-Evo-release
-  - board: ph_lite_receiver/nrf52840
+  - board: ph_lite_receiver
     profile: dev
     package: false
     artifact-name: Elide-PH-Lite-Receiver-dev
-  - board: ph_lite_receiver/nrf52840
+  - board: ph_lite_receiver
     profile: release
     package: false
     artifact-name: Elide-PH-Lite-Receiver-release

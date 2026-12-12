@@ -8,7 +8,7 @@ archive. [PH Design source](https://github.com/ph-design/ph_lite-zmk-config/tree
 
 | File | Purpose |
 | --- | --- |
-| [Board DTS](boards/elisionio/eio_core_v1/eio_core_v1_nrf52840.dts) | Board wiring, matrix debounce, USB endpoints and Flash partitions |
+| [Board DTS](boards/elisionio/eio_core_v1/eio_core_v1.dts) | Board wiring, matrix debounce, USB endpoints and Flash partitions |
 | [Default keymap](boards/elisionio/eio_core_v1/eio_core_v1.keymap) | Five Devicetree layers indexed by matrix position |
 | [Physical layout](boards/elisionio/eio_core_v1/layout.json) | 62 physical keys in Evo order, with coordinates and LED indices. Dimensions are in hundredths of one key unit. |
 
@@ -23,7 +23,7 @@ The RGB strip uses the layout's LED indices and starts off with fresh Settings. 
 driver uses a GPIO power domain. Tap and carry guard can enable sampling. Enter at row 2,
 column 12 and USB VBUS can wake the board from System OFF.
 
-The `ph_lite_receiver/nrf52840` target exposes the ESB receiver over USB HID. Its status LED
+The `ph_lite_receiver` target exposes the ESB receiver over USB HID. Its status LED
 uses PWM on P0.15, and it uses the same application and Settings partition boundaries.
 
 ## PH Evo shortcuts
@@ -48,7 +48,7 @@ Run the following from the west workspace root in PowerShell.
 ```powershell
 $boardRoot = (Resolve-Path ./ph_eio_config).Path
 west build -b eio_core_v1 -s elide -d build-ph-eio -- "-DBOARD_ROOT=$boardRoot"
-west build -b ph_lite_receiver/nrf52840 -s elide -d build-ph-lite-receiver -- "-DBOARD_ROOT=$boardRoot"
+west build -b ph_lite_receiver -s elide -d build-ph-lite-receiver -- "-DBOARD_ROOT=$boardRoot"
 ```
 
 The build uses the PH Evo USB IDs and generates `build-ph-eio/zephyr/zephyr.uf2`.

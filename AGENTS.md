@@ -1,6 +1,6 @@
 # elide-keyboard-config 开发约定
 
-elisionIO（绎零）的 Zephyr 板级描述仓库，只放 DTS、默认键位、物理配列和板级 Kconfig，不放应用代码。仓库曾名 ph_eio_config，`west build -b` 的目标名是 `eio_core_v1` 和 `ph_lite_receiver/nrf52840`。每次迭代先核实 `git rev-parse --show-toplevel` 指向本仓库，并检查工作树。
+elisionIO（绎零）的 Zephyr 板级描述仓库，只放 DTS、默认键位、物理配列和板级 Kconfig，不放应用代码。仓库曾名 ph_eio_config，`west build -b` 的目标名是 `eio_core_v1` 和 `ph_lite_receiver`。每次迭代先核实 `git rev-parse --show-toplevel` 指向本仓库，并检查工作树。
 
 ## 项目关系
 
@@ -13,7 +13,7 @@ elisionIO（绎零）的 Zephyr 板级描述仓库，只放 DTS、默认键位�
 
 | 文件 | 职责 |
 | --- | --- |
-| `boards/elisionio/eio_core_v1/eio_core_v1_nrf52840.dts` | 矩阵、RGB、IMU、USB、分区 |
+| `boards/elisionio/eio_core_v1/eio_core_v1.dts` | 矩阵、RGB、IMU、USB、分区 |
 | `boards/elisionio/eio_core_v1/eio_core_v1.keymap` | 五层默认键位 |
 | `boards/elisionio/eio_core_v1/layout.json` | 62 键物理配列、LED 序号、按层灯光 |
 | `boards/elisionio/eio_core_v1/` 其余文件 | 板级默认、USB ID、产品名 |
@@ -26,7 +26,7 @@ elisionIO（绎零）的 Zephyr 板级描述仓库，只放 DTS、默认键位�
 ```powershell
 $boardRoot = (Resolve-Path ./eio-keyboard-config).Path
 west build -b eio_core_v1 -s elide -d build-ph-eio -- "-DBOARD_ROOT=$boardRoot"
-west build -b ph_lite_receiver/nrf52840 -s elide -d build-ph-lite-receiver -- "-DBOARD_ROOT=$boardRoot"
+west build -b ph_lite_receiver -s elide -d build-ph-lite-receiver -- "-DBOARD_ROOT=$boardRoot"
 ```
 
 改完至少做一次 elide 的完整构建，确认矩阵、键位和 LED 映射能生成。

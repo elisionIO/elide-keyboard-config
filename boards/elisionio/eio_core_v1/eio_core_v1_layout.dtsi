@@ -3,6 +3,19 @@
  * SPDX-License-Identifier: MIT
  */
 
+/* Layer lighting palette: KEEP leaves the LED to the effect, BLACK paints it
+ * black, GAP marks a matrix position that has no key. */
+#define KEEP   0
+#define BLACK  0x1000000
+#define GAP    0
+#define ORANGE 0xffa500
+#define RED    0xff0000
+#define BLUE   0x0000ff
+#define GREEN  0x00ff00
+#define GOLD   0xffd700
+#define PURPLE 0x800080
+#define WHITE  0xffffff
+
 / {
     elide_layout: layout {
         compatible = "elision,keyboard-layout";
@@ -10,187 +23,110 @@
         matrix = <5 14>;
         unit = <100>;
 
-        keys {
-            compatible = "elision,layout-keys";
+        /* Caps Lock keys by matrix position. */
+        caps-lock-keys = <2 0>;
 
-            key_0: key_0 { row = <0>; column = <0>; x = <0>; y = <0>; width = <100>; height = <100>; };
-            key_1: key_1 { row = <0>; column = <1>; x = <100>; y = <0>; width = <100>; height = <100>; };
-            key_2: key_2 { row = <0>; column = <2>; x = <200>; y = <0>; width = <100>; height = <100>; };
-            key_3: key_3 { row = <0>; column = <3>; x = <300>; y = <0>; width = <100>; height = <100>; };
-            key_4: key_4 { row = <0>; column = <4>; x = <400>; y = <0>; width = <100>; height = <100>; };
-            key_5: key_5 { row = <0>; column = <5>; x = <500>; y = <0>; width = <100>; height = <100>; };
-            key_6: key_6 { row = <0>; column = <6>; x = <600>; y = <0>; width = <100>; height = <100>; };
-            key_7: key_7 { row = <0>; column = <7>; x = <700>; y = <0>; width = <100>; height = <100>; };
-            key_8: key_8 { row = <0>; column = <8>; x = <800>; y = <0>; width = <100>; height = <100>; };
-            key_9: key_9 { row = <0>; column = <9>; x = <900>; y = <0>; width = <100>; height = <100>; };
-            key_10: key_10 { row = <0>; column = <10>; x = <1000>; y = <0>; width = <100>; height = <100>; };
-            key_11: key_11 { row = <0>; column = <11>; x = <1100>; y = <0>; width = <100>; height = <100>; };
-            key_12: key_12 { row = <0>; column = <12>; x = <1200>; y = <0>; width = <100>; height = <100>; };
-            key_13: key_13 { row = <0>; column = <13>; x = <1300>; y = <0>; width = <200>; height = <100>; };
-            key_14: key_14 { row = <1>; column = <0>; x = <0>; y = <100>; width = <150>; height = <100>; };
-            key_15: key_15 { row = <1>; column = <1>; x = <150>; y = <100>; width = <100>; height = <100>; };
-            key_16: key_16 { row = <1>; column = <2>; x = <250>; y = <100>; width = <100>; height = <100>; };
-            key_17: key_17 { row = <1>; column = <3>; x = <350>; y = <100>; width = <100>; height = <100>; };
-            key_18: key_18 { row = <1>; column = <4>; x = <450>; y = <100>; width = <100>; height = <100>; };
-            key_19: key_19 { row = <1>; column = <5>; x = <550>; y = <100>; width = <100>; height = <100>; };
-            key_20: key_20 { row = <1>; column = <6>; x = <650>; y = <100>; width = <100>; height = <100>; };
-            key_21: key_21 { row = <1>; column = <7>; x = <750>; y = <100>; width = <100>; height = <100>; };
-            key_22: key_22 { row = <1>; column = <8>; x = <850>; y = <100>; width = <100>; height = <100>; };
-            key_23: key_23 { row = <1>; column = <9>; x = <950>; y = <100>; width = <100>; height = <100>; };
-            key_24: key_24 { row = <1>; column = <10>; x = <1050>; y = <100>; width = <100>; height = <100>; };
-            key_25: key_25 { row = <1>; column = <11>; x = <1150>; y = <100>; width = <100>; height = <100>; };
-            key_26: key_26 { row = <1>; column = <12>; x = <1250>; y = <100>; width = <100>; height = <100>; };
-            key_27: key_27 { row = <1>; column = <13>; x = <1350>; y = <100>; width = <150>; height = <100>; };
-            key_28: key_28 { row = <2>; column = <0>; x = <0>; y = <200>; width = <175>; height = <100>; caps-lock; };
-            key_29: key_29 { row = <2>; column = <1>; x = <175>; y = <200>; width = <100>; height = <100>; };
-            key_30: key_30 { row = <2>; column = <2>; x = <275>; y = <200>; width = <100>; height = <100>; };
-            key_31: key_31 { row = <2>; column = <3>; x = <375>; y = <200>; width = <100>; height = <100>; };
-            key_32: key_32 { row = <2>; column = <4>; x = <475>; y = <200>; width = <100>; height = <100>; };
-            key_33: key_33 { row = <2>; column = <5>; x = <575>; y = <200>; width = <100>; height = <100>; };
-            key_34: key_34 { row = <2>; column = <6>; x = <675>; y = <200>; width = <100>; height = <100>; };
-            key_35: key_35 { row = <2>; column = <7>; x = <775>; y = <200>; width = <100>; height = <100>; };
-            key_36: key_36 { row = <2>; column = <8>; x = <875>; y = <200>; width = <100>; height = <100>; };
-            key_37: key_37 { row = <2>; column = <9>; x = <975>; y = <200>; width = <100>; height = <100>; };
-            key_38: key_38 { row = <2>; column = <10>; x = <1075>; y = <200>; width = <100>; height = <100>; };
-            key_39: key_39 { row = <2>; column = <11>; x = <1175>; y = <200>; width = <100>; height = <100>; };
-            key_40: key_40 { row = <2>; column = <12>; x = <1275>; y = <200>; width = <225>; height = <100>; };
-            key_41: key_41 { row = <3>; column = <0>; x = <0>; y = <300>; width = <225>; height = <100>; };
-            key_42: key_42 { row = <3>; column = <2>; x = <225>; y = <300>; width = <100>; height = <100>; };
-            key_43: key_43 { row = <3>; column = <3>; x = <325>; y = <300>; width = <100>; height = <100>; };
-            key_44: key_44 { row = <3>; column = <4>; x = <425>; y = <300>; width = <100>; height = <100>; };
-            key_45: key_45 { row = <3>; column = <5>; x = <525>; y = <300>; width = <100>; height = <100>; };
-            key_46: key_46 { row = <3>; column = <6>; x = <625>; y = <300>; width = <100>; height = <100>; };
-            key_47: key_47 { row = <3>; column = <7>; x = <725>; y = <300>; width = <100>; height = <100>; };
-            key_48: key_48 { row = <3>; column = <8>; x = <825>; y = <300>; width = <100>; height = <100>; };
-            key_49: key_49 { row = <3>; column = <9>; x = <925>; y = <300>; width = <100>; height = <100>; };
-            key_50: key_50 { row = <3>; column = <10>; x = <1025>; y = <300>; width = <100>; height = <100>; };
-            key_51: key_51 { row = <3>; column = <11>; x = <1125>; y = <300>; width = <100>; height = <100>; };
-            key_52: key_52 { row = <3>; column = <12>; x = <1225>; y = <300>; width = <175>; height = <100>; };
-            key_53: key_53 { row = <3>; column = <13>; x = <1400>; y = <300>; width = <100>; height = <100>; };
-            key_54: key_54 { row = <4>; column = <0>; x = <0>; y = <400>; width = <125>; height = <100>; };
-            key_55: key_55 { row = <4>; column = <1>; x = <125>; y = <400>; width = <125>; height = <100>; };
-            key_56: key_56 { row = <4>; column = <2>; x = <250>; y = <400>; width = <125>; height = <100>; };
-            key_57: key_57 { row = <4>; column = <6>; x = <375>; y = <400>; width = <625>; height = <100>; };
-            key_58: key_58 { row = <4>; column = <10>; x = <1000>; y = <400>; width = <125>; height = <100>; };
-            key_59: key_59 { row = <4>; column = <11>; x = <1125>; y = <400>; width = <125>; height = <100>; };
-            key_60: key_60 { row = <4>; column = <12>; x = <1250>; y = <400>; width = <125>; height = <100>; };
-            key_61: key_61 { row = <4>; column = <13>; x = <1375>; y = <400>; width = <125>; height = <100>; };
+        /* Key geometry: one node per physical row. widths lists the key widths
+         * left to right; a key starts where the previous one ends and is "unit"
+         * tall. columns gives the matrix column of every key and defaults to
+         * 0, 1, 2, ... */
+        rows {
+            compatible = "elision,layout-rows";
+
+            /* Esc 1 2 3 4 5 6 7 8 9 0 - = Bksp */
+            row_0 { row = <0>; y = <0>; widths = <100 100 100 100 100 100 100 100 100 100 100 100 100 200>; };
+            /* Tab Q W E R T Y U I O P [ ] \ */
+            row_1 { row = <1>; y = <100>; widths = <150 100 100 100 100 100 100 100 100 100 100 100 100 150>; };
+            /* Caps A S D F G H J K L ; ' Enter */
+            row_2 { row = <2>; y = <200>; widths = <175 100 100 100 100 100 100 100 100 100 100 100 225>; };
+            /* LShift Z X C V B N M , . / RShift Arrows */
+            row_3 {
+                row = <3>;
+                y = <300>;
+                widths = <225 100 100 100 100 100 100 100 100 100 100 175 100>;
+                columns = <0 2 3 4 5 6 7 8 9 10 11 12 13>;
+            };
+            /* LCtrl LWin LAlt Space RAlt Fn RWin RCtrl */
+            row_4 {
+                row = <4>;
+                y = <400>;
+                widths = <125 125 125 625 125 125 125 125>;
+                columns = <0 1 2 6 10 11 12 13>;
+            };
         };
 
+        /* LEDs in strip order: the matrix position each one lights, one line per
+         * physical row. */
         leds {
             compatible = "elision,layout-leds";
 
-            led_0: led_0 { keys = <&key_0>; };
-            led_1: led_1 { keys = <&key_1>; };
-            led_2: led_2 { keys = <&key_2>; };
-            led_3: led_3 { keys = <&key_3>; };
-            led_4: led_4 { keys = <&key_4>; };
-            led_5: led_5 { keys = <&key_5>; };
-            led_6: led_6 { keys = <&key_6>; };
-            led_7: led_7 { keys = <&key_7>; };
-            led_8: led_8 { keys = <&key_8>; };
-            led_9: led_9 { keys = <&key_9>; };
-            led_10: led_10 { keys = <&key_10>; };
-            led_11: led_11 { keys = <&key_11>; };
-            led_12: led_12 { keys = <&key_12>; };
-            led_13: led_13 { keys = <&key_13>; };
-            led_14: led_14 { keys = <&key_27>; };
-            led_15: led_15 { keys = <&key_26>; };
-            led_16: led_16 { keys = <&key_25>; };
-            led_17: led_17 { keys = <&key_24>; };
-            led_18: led_18 { keys = <&key_23>; };
-            led_19: led_19 { keys = <&key_22>; };
-            led_20: led_20 { keys = <&key_21>; };
-            led_21: led_21 { keys = <&key_20>; };
-            led_22: led_22 { keys = <&key_19>; };
-            led_23: led_23 { keys = <&key_18>; };
-            led_24: led_24 { keys = <&key_17>; };
-            led_25: led_25 { keys = <&key_16>; };
-            led_26: led_26 { keys = <&key_15>; };
-            led_27: led_27 { keys = <&key_14>; };
-            led_28: led_28 { keys = <&key_28>; };
-            led_29: led_29 { keys = <&key_29>; };
-            led_30: led_30 { keys = <&key_30>; };
-            led_31: led_31 { keys = <&key_31>; };
-            led_32: led_32 { keys = <&key_32>; };
-            led_33: led_33 { keys = <&key_33>; };
-            led_34: led_34 { keys = <&key_34>; };
-            led_35: led_35 { keys = <&key_35>; };
-            led_36: led_36 { keys = <&key_36>; };
-            led_37: led_37 { keys = <&key_37>; };
-            led_38: led_38 { keys = <&key_38>; };
-            led_39: led_39 { keys = <&key_39>; };
-            led_40: led_40 { keys = <&key_40>; };
-            led_41: led_41 { keys = <&key_53>; };
-            led_42: led_42 { keys = <&key_52>; };
-            led_43: led_43 { keys = <&key_51>; };
-            led_44: led_44 { keys = <&key_50>; };
-            led_45: led_45 { keys = <&key_49>; };
-            led_46: led_46 { keys = <&key_48>; };
-            led_47: led_47 { keys = <&key_47>; };
-            led_48: led_48 { keys = <&key_46>; };
-            led_49: led_49 { keys = <&key_45>; };
-            led_50: led_50 { keys = <&key_44>; };
-            led_51: led_51 { keys = <&key_43>; };
-            led_52: led_52 { keys = <&key_42>; };
-            led_53: led_53 { keys = <&key_41>; };
-            led_54: led_54 { keys = <&key_54>; };
-            led_55: led_55 { keys = <&key_55>; };
-            led_56: led_56 { keys = <&key_56>; };
-            led_57: led_57 { keys = <&key_57>; };
-            led_58: led_58 { keys = <&key_58>; };
-            led_59: led_59 { keys = <&key_59>; };
-            led_60: led_60 { keys = <&key_60>; };
-            led_61: led_61 { keys = <&key_61>; };
+            keys = <
+                <0 0> <0 1> <0 2> <0 3> <0 4> <0 5> <0 6> <0 7> <0 8> <0 9> <0 10> <0 11> <0 12> <0 13>
+                <1 13> <1 12> <1 11> <1 10> <1 9> <1 8> <1 7> <1 6> <1 5> <1 4> <1 3> <1 2> <1 1> <1 0>
+                <2 0> <2 1> <2 2> <2 3> <2 4> <2 5> <2 6> <2 7> <2 8> <2 9> <2 10> <2 11> <2 12>
+                <3 13> <3 12> <3 11> <3 10> <3 9> <3 8> <3 7> <3 6> <3 5> <3 4> <3 3> <3 2> <3 0>
+                <4 0> <4 1> <4 2> <4 6> <4 10> <4 11> <4 12> <4 13> >;
         };
 
+        /* Default colors per layer: one cell per matrix position, one line per
+         * matrix row. */
         layer_lighting {
             compatible = "elision,layout-layer-lighting";
 
-            layer_2: layer_2 {
+            layer_2 {
                 layer = <2>;
-                colors = <0xffa500 0xffa500 0xffa500 0xffa500 0xffa500 0xffa500 0xffa500 0xffa500
-                          0xffa500 0xffa500 0xffa500 0xffa500 0xffa500 0xff0000 0x1000000 0x0000ff
-                          0x0000ff 0x0000ff 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0xff0000
-                          0x1000000 0x00ff00 0x1000000 0x1000000 0x1000000 0x00ff00 0x00ff00 0x00ff00
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x0000ff 0x0000ff
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x0000ff 0x1000000 0x1000000 0xffd700 0x800080 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000>;
+                colors = <
+                    ORANGE ORANGE ORANGE ORANGE ORANGE ORANGE ORANGE ORANGE ORANGE ORANGE ORANGE ORANGE ORANGE RED
+                    BLACK  BLACK  GREEN  BLACK  RED    BLACK  BLACK  BLACK  BLACK  BLACK  BLUE   BLUE   BLUE   BLACK
+                    BLACK  GREEN  GREEN  GREEN  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLUE   BLUE   BLACK  GAP
+                    BLACK  GAP    PURPLE GOLD   BLACK  BLACK  BLUE   BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK
+                    BLACK  BLACK  BLACK  GAP    GAP    GAP    BLACK  GAP    GAP    GAP    BLACK  BLACK  BLACK  BLACK
+                >;
             };
-            layer_3: layer_3 {
+
+            layer_3 {
                 layer = <3>;
-                colors = <0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x800080 0x00ff00 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x00ff00 0x00ff00 0x00ff00>;
+                colors = <
+                    BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK
+                    BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK
+                    BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  GAP
+                    BLACK  GAP    BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  GREEN  PURPLE
+                    BLACK  BLACK  BLACK  GAP    GAP    GAP    BLACK  GAP    GAP    GAP    BLACK  GREEN  GREEN  GREEN
+                >;
             };
-            layer_4: layer_4 {
+
+            layer_4 {
                 layer = <4>;
-                colors = <0x1000000 0x0000ff 0x0000ff 0x0000ff 0x0000ff 0x0000ff 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0xff0000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0xff0000
-                          0xffffff 0x800080 0x0000ff 0xffffff 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0xffa500 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000>;
+                colors = <
+                    BLACK  BLUE   BLUE   BLUE   BLUE   BLUE   BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  RED
+                    WHITE  BLUE   PURPLE WHITE  RED    BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK
+                    BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  ORANGE GAP
+                    BLACK  GAP    BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK
+                    BLACK  BLACK  BLACK  GAP    GAP    GAP    BLACK  GAP    GAP    GAP    BLACK  BLACK  BLACK  BLACK
+                >;
             };
-            layer_5: layer_5 {
+
+            layer_5 {
                 layer = <5>;
-                colors = <0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x00ff00
-                          0x00ff00 0xffa500 0x800080 0xffa500 0x800080 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x800080 0xffa500 0x800080 0xffa500 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000
-                          0x1000000 0x1000000 0x1000000 0x1000000 0x1000000 0x1000000>;
+                colors = <
+                    BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK
+                    BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  PURPLE ORANGE PURPLE ORANGE GREEN  GREEN  BLACK
+                    BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  PURPLE ORANGE PURPLE ORANGE BLACK  BLACK  GAP
+                    BLACK  GAP    BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK  BLACK
+                    BLACK  BLACK  BLACK  GAP    GAP    GAP    BLACK  GAP    GAP    GAP    BLACK  BLACK  BLACK  BLACK
+                >;
             };
         };
     };
 };
+
+#undef KEEP
+#undef BLACK
+#undef GAP
+#undef ORANGE
+#undef RED
+#undef BLUE
+#undef GREEN
+#undef GOLD
+#undef PURPLE
+#undef WHITE

@@ -6,7 +6,7 @@
 
 / {
     model = "PH Lite Receiver for Elide";
-    compatible = "phdesign,ph-lite-receiver";
+    compatible = "elisionio,ph-lite-receiver";
 
     chosen {
         zephyr,code-partition = &code_partition;

@@ -1,6 +1,6 @@
 # PH EIO config
 
-The target `ph_eio_config/nrf52840` describes the PH60-SC V2 Evo ANSI keyboard. The matrix,
+The target `eio_core_v1` describes the PH60-SC V2 Evo ANSI keyboard. The matrix,
 per-key coordinates, LED strip order and default bindings come from the adjacent PH Design Evo
 configuration. The partition boundaries and USB IDs were checked against the Evo firmware
 archive. [PH Design source](https://github.com/ph-design/ph_lite-zmk-config/tree/a58199c1388a508c5c06ceef11fa22a545e7f745/boards/shields/PH60-SC_V2_EVO)
@@ -8,9 +8,9 @@ archive. [PH Design source](https://github.com/ph-design/ph_lite-zmk-config/tree
 
 | File | Purpose |
 | --- | --- |
-| [Board DTS](boards/phdesign/ph_eio_config/ph_eio_config_nrf52840.dts) | Board wiring, matrix debounce, USB endpoints and Flash partitions |
-| [Default keymap](boards/phdesign/ph_eio_config/ph_eio_config.keymap) | Five Devicetree layers indexed by matrix position |
-| [Physical layout](boards/phdesign/ph_eio_config/layout.json) | 62 physical keys in Evo order, with coordinates and LED indices. Dimensions are in hundredths of one key unit. |
+| [Board DTS](boards/elisionio/eio_core_v1/eio_core_v1_nrf52840.dts) | Board wiring, matrix debounce, USB endpoints and Flash partitions |
+| [Default keymap](boards/elisionio/eio_core_v1/eio_core_v1.keymap) | Five Devicetree layers indexed by matrix position |
+| [Physical layout](boards/elisionio/eio_core_v1/layout.json) | 62 physical keys in Evo order, with coordinates and LED indices. Dimensions are in hundredths of one key unit. |
 
 The matrix has five rows and fourteen columns. The bootloader expects application data at
 `0x26000`. Settings occupy `0xEC000–0xF3FFF` and the bootloader occupies `0xF4000–0xFFFFF`.
@@ -47,7 +47,7 @@ Run the following from the west workspace root in PowerShell.
 
 ```powershell
 $boardRoot = (Resolve-Path ./ph_eio_config).Path
-west build -b ph_eio_config/nrf52840 -s elide -d build-ph-eio -- "-DBOARD_ROOT=$boardRoot"
+west build -b eio_core_v1 -s elide -d build-ph-eio -- "-DBOARD_ROOT=$boardRoot"
 west build -b ph_lite_receiver/nrf52840 -s elide -d build-ph-lite-receiver -- "-DBOARD_ROOT=$boardRoot"
 ```
 

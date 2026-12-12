@@ -9,11 +9,11 @@
 #include <nordic/nrf52840_qiaa.dtsi>
 #include <dt-bindings/led/led.h>
 #include <zephyr/dt-bindings/adc/nrf-saadc.h>
-#include "ph_eio_config.keymap"
+#include "eio_core_v1.keymap"
 
 / {
     model = "PH Design Evo for Elide";
-    compatible = "phdesign,ph-eio-config";
+    compatible = "elisionio,eio-core-v1";
 
     chosen {
         zephyr,code-partition = &code_partition;

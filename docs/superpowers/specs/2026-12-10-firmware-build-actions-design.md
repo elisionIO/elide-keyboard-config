@@ -98,12 +98,12 @@ workflow 没有针对 fork PR 的 `if`：fork PR 拿不到仓库 secret，`Mint 
 # CI filters by event: pull_request and push to main build the dev profile,
 # workflow_dispatch builds the release profile.
 include:
-  - board: ph_eio_config/nrf52840
+  - board: eio_core_v1
     profile: dev
     channel: dev
     package: true
     artifact-name: Elide-PH-Evo-dev
-  - board: ph_eio_config/nrf52840
+  - board: eio_core_v1
     profile: release
     channel: release
     package: true

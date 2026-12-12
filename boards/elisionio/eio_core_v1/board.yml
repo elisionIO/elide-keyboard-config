@@ -1,6 +1,6 @@
 board:
-  name: ph_eio_config
+  name: eio_core_v1
   full_name: PH Design Evo for Elide
-  vendor: phdesign
+  vendor: elisionio
   socs:
     - name: nrf52840

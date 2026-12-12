@@ -1,4 +1,4 @@
-if BOARD_PH_EIO_CONFIG
+if BOARD_EIO_CORE_V1
 
 config ELIDE_PRODUCT_NAME
 	string
@@ -27,4 +27,4 @@ config BT_MAX_PAIRED
 
 endif # BT
 
-endif # BOARD_PH_EIO_CONFIG
+endif # BOARD_EIO_CORE_V1

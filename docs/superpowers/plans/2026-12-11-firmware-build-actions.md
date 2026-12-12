@@ -2,21 +2,21 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 在 elide-keyboard-config 里维护一条只编译的 GitHub Actions 流水线：按事件选 profile，从 `build.yaml` 读矩阵，用 GitHub App 安装 token 只读检出 elide，在 ubuntu-24.04 runner 上装 Zephyr SDK 1.0.1 与 west，逐个板目标 `west build`。不打包、不发布。
+**Goal:** 在 elide-keyboard-config 里维护一条 GitHub Actions 流水线：按事件选 profile，从 `build.yaml` 读矩阵，用 GitHub App 安装 token 只读检出 elide，在 ubuntu-24.04 runner 上装 Zephyr SDK 1.0.1 与 west，逐个板目标 `west build` 并上传 artifact；手动触发时再发一个 prerelease。不打包、不写 OTA 目录。
 
-**Architecture:** 两个 job。`matrix` 用 yq 读 `build.yaml` 生成矩阵；`build` 按矩阵逐条编译，共 8 步，工具链与 west 工作区走缓存，编译结果不上传。
+**Architecture:** 三个 job。`matrix` 用 yq 读 `build.yaml` 生成矩阵；`build` 按矩阵逐条编译，共 10 步，工具链与 west 工作区走缓存，每块板上传一个 artifact；`publish` 只在手动触发时跑，下载两个 artifact 后发 prerelease。
 
-**Tech Stack:** GitHub Actions、yq、Zephyr SDK 1.0.1、west 1.5.0、nanopb（protobuf 5.29.6 / grpcio-tools 1.68.0 / grpcio 1.86.0）、Python 3.12。
+**Tech Stack:** GitHub Actions、yq、Zephyr SDK 1.0.1、west 1.5.0、nanopb（protobuf 5.29.6 / grpcio-tools 1.68.0 / grpcio 1.86.0）、Python 3.12、GitHub CLI（`gh`，runner 预装）。
 
 规格：`docs/superpowers/specs/2026-12-10-firmware-build-actions-design.md`。
 
-**状态：** Task 1–3 的产物已推送（`fd0c9ed`）；Task 4 已实跑两次，都因凭据缺失失败，并暴露出 job 级 concurrency 让两个矩阵实例互相取消，现已改为 workflow 级；GitHub App 与两个 secret 还没建。
+**状态：** Task 1–3 的产物已推送（`fd0c9ed`）；concurrency 改为 workflow 级、三个 action 升到 node24 并加 `--ignore-venv-check` 后已推送（`5b7d771`、`a8aa9aa`），run #4 两个板都编译成功。artifact 上传与 prerelease 发布是本轮新增，尚未提交，也没有在 runner 上跑过。
 
 ## Global Constraints
 
 - 仓库只放板级数据与 CI 编排，不放应用逻辑；不改 elide / elide-link。
-- 编译不依赖任何打包或目录工具；CI 不写 `releases` 分支、不建 Release 与 tag、不上传 artifact。
-- 版本锁定（规格 §6.3）：`ubuntu-24.04`、Python `3.12`、`west==1.5.0`、`protobuf==5.29.6`、`grpcio-tools==1.68.0`、`grpcio==1.86.0`、Zephyr SDK 1.0.1、四个 action 固定到 commit SHA。
+- 编译不依赖任何打包或目录工具；CI 不写 `releases` 分支、不碰 OTA 目录。每次运行都上传 artifact；Release 与 tag 只在手动触发时建，且固定为 prerelease。
+- 版本锁定（规格 §6.4）：`ubuntu-24.04`、Python `3.12`、`west==1.5.0`、`protobuf==5.29.6`、`grpcio-tools==1.68.0`、`grpcio==1.86.0`、Zephyr SDK 1.0.1、六个 action 固定到 commit SHA。
 - `scripts/catalog.py` 与 `scripts/test_catalog.py` 保留在仓库里，CI 不调用。
 - GitHub App 与 `EIO_APP_CLIENT_ID` / `EIO_APP_PRIVATE_KEY` 由维护者在 GitHub 上手动完成，CI 只假设它们已就绪。
 - 改动先给产品负责人审阅，未经同意不提交、不推送。
@@ -80,7 +80,7 @@ git commit -m "ci: build elide firmware for both boards"
 
 **Interfaces:**
 - Consumes: `build.yaml` 的 `board`、`profile`、`artifact-name`。
-- Produces: `matrix` job 的 `build_matrix` 与 `has_valid_build_matrix` 输出；`build` job 在 runner 上留下 `build-<artifact-name>/`（不上传）。
+- Produces: `matrix` job 的 `build_matrix` 与 `has_valid_build_matrix` 输出；`build` job 上传名为 `<artifact-name>` 的 artifact（只含 `<artifact-name>.uf2`）；`publish` job 在手动触发时发 prerelease `v<version>`。
 
 - [ ] **Step 1: 写 workflow**
 
@@ -253,6 +253,69 @@ jobs:
             -DELIDE_PROFILE="${{ matrix.profile }}" \
             -Dnanopb_PROTOC_PATH="$GITHUB_WORKSPACE/modules/lib/nanopb/generator/protoc" \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Collect firmware
+        run: |
+          set -euo pipefail
+          cp "build-${{ matrix.artifact-name }}/zephyr/zephyr.uf2" "${{ matrix.artifact-name }}.uf2"
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.artifact-name }}
+          path: ${{ matrix.artifact-name }}.uf2
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: Publish prerelease
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download firmware
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: firmware
+          pattern: '*'
+          merge-multiple: true
+
+      - name: Create prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          ELIDE_REF: ${{ inputs['elide-ref'] || 'main' }}
+          ALLOW_OVERWRITE: ${{ inputs['allow-overwrite'] }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          release_exists=false
+          tag_exists=false
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            release_exists=true
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            tag_exists=true
+          fi
+          if [ "$release_exists" = true ] || [ "$tag_exists" = true ]; then
+            if [ "$ALLOW_OVERWRITE" != 'true' ]; then
+              echo "::error::$tag already exists; set allow-overwrite to replace it"
+              exit 1
+            fi
+            if [ "$release_exists" = true ]; then
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag -y
+            else
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag"
+            fi
+          fi
+          gh release create "$tag" firmware/*.uf2 \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "$tag" \
+            --notes "Elide ref: $ELIDE_REF"
 ```
 
 - [ ] **Step 2: 校验 YAML 与 run 块语法**
@@ -268,7 +331,7 @@ print([len(job["steps"]) for job in data["jobs"].values()])
 PY
 ```
 
-Expected: 两个 job 名 `matrix` 与 `build`，步骤数 2 与 8。再把每个 `run` 块单独喂给 `bash -n`（先把 `${{ … }}` 替换成占位符），Expected: 全部通过。
+Expected: 三个 job 名 `matrix`、`build` 与 `publish`，步骤数 2 / 10 / 2。再把每个 `run` 块单独喂给 `bash -n`（先把 `${{ … }}` 替换成占位符），Expected: 全部通过。
 
 - [ ] **Step 3: 经产品负责人同意后提交**
 
@@ -292,18 +355,18 @@ git commit -m "ci: compile elide firmware with a read-only app token"
 ```markdown
 ## CI
 
-`.github/workflows/build.yml` 只编译 elide 固件，不发布任何产物：
+`.github/workflows/build.yml` 编译 elide 固件，每次运行都把每块板的 `.uf2` 上传成 artifact；手动触发时再发一个 prerelease：
 
 | 文件 | 职责 |
 | --- | --- |
 | `build.yaml` | 构建矩阵：板、profile、artifact 名 |
-| `.github/workflows/build.yml` | `matrix` 按事件选 profile 读矩阵；`build` 逐条编译 |
+| `.github/workflows/build.yml` | `matrix` 按事件选 profile 读矩阵；`build` 逐条编译并上传 artifact；`publish` 在手动触发时发 prerelease |
 | `scripts/catalog.py` | 维护 `releases.json` 与 `firmware/`（包策略固定 `open`），只用标准库；当前没有 workflow 调用它 |
 | `scripts/test_catalog.py` | `catalog.py` 的本地回归测试，`python scripts/test_catalog.py` |
 
-触发方式：`pull_request` 与 `push` 到 `main` 编 dev profile，`workflow_dispatch` 编 release profile。
+触发方式：`pull_request` 与 `push` 到 `main` 编 dev profile 并上传 artifact，不发 Release；`workflow_dispatch` 编 release profile，上传 artifact 后发 tag `v<version>` 的 prerelease。`allow-overwrite` 为真时先删掉同 tag 的 Release 与 tag 再重建，否则已存在就失败。
 
-前提：仓库 secret 里有 `EIO_APP_CLIENT_ID` 与 `EIO_APP_PRIVATE_KEY`（GitHub App，装在 `elisionIO/elide` 上，Contents: Read），`build` 用它签发的只读 token 检出 elide。
+前提：仓库 secret 里有 `EIO_APP_CLIENT_ID` 与 `EIO_APP_PRIVATE_KEY`（GitHub App，装在 `elisionIO/elide` 上，Contents: Read），`build` 用它签发的只读 token 检出 elide。`publish` 只用 workflow 自带的 `GITHUB_TOKEN`，job 级 `contents: write`，不引入签名密钥或 PAT。
 
 本仓仍然是板级数据仓库：上面这几个文件是 CI 编排与目录维护，不放应用逻辑。
 ```
@@ -313,27 +376,31 @@ git commit -m "ci: compile elide firmware with a read-only app token"
 ```markdown
 ## Continuous integration
 
-`.github/workflows/build.yml` compiles Elide for both boards. It does not publish artifacts.
+`.github/workflows/build.yml` compiles Elide for both boards and uploads each board's `.uf2` as a
+workflow artifact named after the `artifact-name` in `build.yaml`.
 
-| Trigger | Profile |
-| --- | --- |
-| Pull request | dev |
-| Push to `main` | dev |
-| Manual `workflow_dispatch` | release |
+| Trigger | Profile | Release |
+| --- | --- | --- |
+| Pull request | dev | none |
+| Push to `main` | dev | none |
+| Manual `workflow_dispatch` | release | prerelease `v<version>` |
 
 Run a build from the Actions tab: open the workflow, choose **Run workflow**, fill in `version`
 (`MAJOR.MINOR.PATCH`) and optionally `elide-ref` (default `main`; pin a SHA or tag to build a fixed
-Elide revision). The `version` and `allow-overwrite` inputs are not used by the build.
+Elide revision). A manual run publishes a prerelease tagged `v<version>` with both `.uf2` files
+attached. Set `allow-overwrite` to replace an existing release with the same version; otherwise the
+run fails when the release or tag already exists.
 
 The `build` job checks out `elisionIO/elide` with a read-only GitHub App installation token, so the
-repository secrets `EIO_APP_CLIENT_ID` and `EIO_APP_PRIVATE_KEY` must exist.
+repository secrets `EIO_APP_CLIENT_ID` and `EIO_APP_PRIVATE_KEY` must exist. The `publish` job uses
+only the workflow's own `GITHUB_TOKEN`.
 ```
 
 - [ ] **Step 3: 经产品负责人同意后提交**
 
 ```bash
 git add AGENTS.md README.md
-git commit -m "docs: describe the compile-only firmware CI"
+git commit -m "docs: describe the firmware CI artifacts and prerelease"
 ```
 
 ### Task 4: 首次运行与验收
@@ -356,7 +423,7 @@ Expected: `Ran 7 tests ... OK`
 
 - [ ] **Step 3: 开一个同仓 PR，触发 dev 路径**
 
-Expected: `matrix` → `build`（两个板）全绿；没有 artifact、没有 Release、没有 `releases` 分支写入。
+Expected: `matrix` → `build`（两个板）全绿，各上传一个 artifact；`publish` 不跑；没有 Release、没有 `releases` 分支写入。
 
 - [ ] **Step 4: 合并到 `main`，确认 push 路径**
 
@@ -364,8 +431,12 @@ Expected: 仍走 dev profile，两个板全绿。
 
 - [ ] **Step 5: 手动触发一次 release 路径**
 
-Actions → Run workflow，填 `version`（`MAJOR.MINOR.PATCH`），`elide-ref` 建议填具体 SHA 或 tag。Expected: 走 release profile，检出的是 `elide-ref` 指定的 ref；`version` 与 `allow-overwrite` 不影响构建。
+Actions → Run workflow，填 `version`（`MAJOR.MINOR.PATCH`），`elide-ref` 建议填具体 SHA 或 tag。Expected: 走 release profile，检出的是 `elide-ref` 指定的 ref；`publish` 发出 prerelease `v<version>`，两个 `.uf2` 都在资产里。
 
 - [ ] **Step 6: 确认缓存**
 
 Expected: 第二次运行 `Cache Zephyr SDK` 命中（`cache-hit` 为 `true`），`Set up toolchain and workspace` 跳过下载与校验。
+
+- [ ] **Step 7: 确认 `allow-overwrite`**
+
+用同一个 `version` 再跑一次。Expected: `allow-overwrite` 为假时 `publish` 失败并打 `::error::`；为真时删掉旧 Release 与 tag 后重建，资产还是两个 `.uf2`。

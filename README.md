@@ -55,19 +55,23 @@ The build uses the PH Evo USB IDs and generates `build-ph-eio/zephyr/zephyr.uf2`
 
 ## Continuous integration
 
-`.github/workflows/build.yml` compiles Elide for both boards. It does not publish artifacts.
+`.github/workflows/build.yml` compiles Elide for both boards and uploads each board's `.uf2` as a
+workflow artifact named after the `artifact-name` in `build.yaml`.
 
-| Trigger | Profile |
-| --- | --- |
-| Pull request | dev |
-| Push to `main` | dev |
-| Manual `workflow_dispatch` | release |
+| Trigger | Profile | Release |
+| --- | --- | --- |
+| Pull request | dev | none |
+| Push to `main` | dev | none |
+| Manual `workflow_dispatch` | release | prerelease `v<version>` |
 
 Run a build from the Actions tab: open the workflow, choose **Run workflow**, fill in `version`
 (`MAJOR.MINOR.PATCH`) and optionally `elide-ref` (default `main`; pin a SHA or tag to build a fixed
-Elide revision). The `version` and `allow-overwrite` inputs are not used by the build.
+Elide revision). A manual run publishes a prerelease tagged `v<version>` with both `.uf2` files
+attached. Set `allow-overwrite` to replace an existing release with the same version; otherwise the
+run fails when the release or tag already exists.
 
 The `build` job checks out `elisionIO/elide` with a read-only GitHub App installation token, so the
-repository secrets `EIO_APP_CLIENT_ID` and `EIO_APP_PRIVATE_KEY` must exist.
+repository secrets `EIO_APP_CLIENT_ID` and `EIO_APP_PRIVATE_KEY` must exist. The `publish` job uses
+only the workflow's own `GITHUB_TOKEN`.
 
 The board data adapted from PH Design is covered by the [MIT license](LICENSE).

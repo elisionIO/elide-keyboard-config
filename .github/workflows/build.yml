@@ -166,3 +166,66 @@ jobs:
             -DELIDE_PROFILE="${{ matrix.profile }}" \
             -Dnanopb_PROTOC_PATH="$GITHUB_WORKSPACE/modules/lib/nanopb/generator/protoc" \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Collect firmware
+        run: |
+          set -euo pipefail
+          cp "build-${{ matrix.artifact-name }}/zephyr/zephyr.uf2" "${{ matrix.artifact-name }}.uf2"
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.artifact-name }}
+          path: ${{ matrix.artifact-name }}.uf2
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: Publish prerelease
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download firmware
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: firmware
+          pattern: '*'
+          merge-multiple: true
+
+      - name: Create prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          ELIDE_REF: ${{ inputs['elide-ref'] || 'main' }}
+          ALLOW_OVERWRITE: ${{ inputs['allow-overwrite'] }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          release_exists=false
+          tag_exists=false
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            release_exists=true
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            tag_exists=true
+          fi
+          if [ "$release_exists" = true ] || [ "$tag_exists" = true ]; then
+            if [ "$ALLOW_OVERWRITE" != 'true' ]; then
+              echo "::error::$tag already exists; set allow-overwrite to replace it"
+              exit 1
+            fi
+            if [ "$release_exists" = true ]; then
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag -y
+            else
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag"
+            fi
+          fi
+          gh release create "$tag" firmware/*.uf2 \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "$tag" \
+            --notes "Elide ref: $ELIDE_REF"

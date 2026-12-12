@@ -33,18 +33,18 @@ west build -b ph_lite_receiver/nrf52840 -s elide -d build-ph-lite-receiver -- "-
 
 ## CI
 
-`.github/workflows/build.yml` 只编译 elide 固件，不发布任何产物：
+`.github/workflows/build.yml` 编译 elide 固件，每次运行都把每块板的 `.uf2` 上传成 artifact；手动触发时再发一个 prerelease：
 
 | 文件 | 职责 |
 | --- | --- |
 | `build.yaml` | 构建矩阵：板、profile、artifact 名 |
-| `.github/workflows/build.yml` | `matrix` 按事件选 profile 读矩阵；`build` 逐条编译 |
+| `.github/workflows/build.yml` | `matrix` 按事件选 profile 读矩阵；`build` 逐条编译并上传 artifact；`publish` 在手动触发时发 prerelease |
 | `scripts/catalog.py` | 维护 `releases.json` 与 `firmware/`（包策略固定 `open`），只用标准库；当前没有 workflow 调用它 |
 | `scripts/test_catalog.py` | `catalog.py` 的本地回归测试，`python scripts/test_catalog.py` |
 
-触发方式：`pull_request` 与 `push` 到 `main` 编 dev profile，`workflow_dispatch` 编 release profile。
+触发方式：`pull_request` 与 `push` 到 `main` 编 dev profile 并上传 artifact，不发 Release；`workflow_dispatch` 编 release profile，上传 artifact 后发 tag `v<version>` 的 prerelease。`allow-overwrite` 为真时先删掉同 tag 的 Release 与 tag 再重建，否则已存在就失败。
 
-前提：仓库 secret 里有 `EIO_APP_CLIENT_ID` 与 `EIO_APP_PRIVATE_KEY`（GitHub App，装在 `elisionIO/elide` 上，Contents: Read），`build` 用它签发的只读 token 检出 elide。
+前提：仓库 secret 里有 `EIO_APP_CLIENT_ID` 与 `EIO_APP_PRIVATE_KEY`（GitHub App，装在 `elisionIO/elide` 上，Contents: Read），`build` 用它签发的只读 token 检出 elide。`publish` 只用 workflow 自带的 `GITHUB_TOKEN`，job 级 `contents: write`，不引入签名密钥或 PAT。
 
 本仓仍然是板级数据仓库：上面这几个文件是 CI 编排与目录维护，不放应用逻辑。
 

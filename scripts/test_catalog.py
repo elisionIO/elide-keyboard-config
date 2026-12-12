@@ -63,7 +63,6 @@ class CatalogTest(unittest.TestCase):
             "--version", version,
             "--profile", profile,
             "--elide-commit", "a" * 40,
-            "--elide-init-commit", "b" * 40,
             "--config-commit", "c" * 40,
         ]
         if allow_overwrite:

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Maintain the OTA catalog (releases.json and firmware/) on the releases branch.
 
-Standard library only. The rules and field constraints are documented in
-docs/superpowers/specs/2026-12-10-firmware-build-actions-design.md:
+Standard library only.
 
 - dev entries are keyed by source (a PR number or main) and only the highest
   run is kept per source;
@@ -44,7 +43,7 @@ RELEASE_VERSION_RE = re.compile(r"^[0-9]+[.][0-9]+[.][0-9]+$")
 DEV_VERSION_RE = re.compile(r"^dev[.](?:([0-9]+)|(main))[.]([0-9]+)$")
 REQUIRED_KEYS = (
     "version", "channel", "policy", "boardId", "hwRev", "layoutId", "bytes",
-    "sha256", "file", "imageSha256", "elideCommit", "elideInitCommit",
+    "sha256", "file", "imageSha256", "elideCommit",
     "configCommit", "profile", "createdAt",
 )
 
@@ -105,7 +104,7 @@ def check_entry(entry):
     for key in ("sha256", "imageSha256"):
         if not isinstance(entry[key], str) or not SHA_RE.match(entry[key]):
             raise CatalogError(f"invalid {key}: {entry[key]!r}")
-    for key in ("elideCommit", "elideInitCommit", "configCommit"):
+    for key in ("elideCommit", "configCommit"):
         if not isinstance(entry[key], str) or not COMMIT_RE.match(entry[key]):
             raise CatalogError(f"invalid {key}: {entry[key]!r}")
     if entry["profile"] not in ("dev", "release"):
@@ -199,7 +198,6 @@ def build_entry(args, package_bytes, sidecar):
         "file": file_of(args.channel, args.version),
         "imageSha256": sidecar.get("image_sha256"),
         "elideCommit": args.elide_commit,
-        "elideInitCommit": args.elide_init_commit,
         "configCommit": args.config_commit,
         "profile": args.profile,
         "createdAt": args.created_at or datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -301,12 +299,11 @@ def parse_args(argv):
     )
     parser.add_argument("--root", type=Path, required=True, help="root of the releases branch working tree")
     parser.add_argument("--package", type=Path, required=True, help="the .app.uf2 to publish")
-    parser.add_argument("--sidecar", type=Path, required=True, help="the .app.uf2.json written by pack_app.py")
+    parser.add_argument("--sidecar", type=Path, required=True, help="the .app.uf2.json sidecar written next to the package")
     parser.add_argument("--channel", choices=("dev", "release"), required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--profile", choices=("dev", "release"), required=True)
     parser.add_argument("--elide-commit", required=True)
-    parser.add_argument("--elide-init-commit", required=True)
     parser.add_argument("--config-commit", required=True)
     parser.add_argument("--created-at", help="ISO 8601 timestamp; defaults to the current UTC time")
     parser.add_argument("--allow-overwrite", action="store_true", help="replace an existing release entry with the same version")

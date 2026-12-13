@@ -10,7 +10,7 @@ archive. [PH Design source](https://github.com/ph-design/ph_lite-zmk-config/tree
 | --- | --- |
 | [Board DTS](boards/elisionio/eio_core_v1/eio_core_v1.dts) | Board wiring, matrix debounce, USB endpoints and Flash partitions |
 | [Default keymap](boards/elisionio/eio_core_v1/eio_core_v1.keymap) | Five Devicetree layers indexed by matrix position |
-| [Physical layout](boards/elisionio/eio_core_v1/eio_core_v1_layout.dtsi) | 62 physical keys written one row at a time, LED strip order as matrix positions, and per-layer colors per matrix position. Dimensions are in hundredths of one key unit. |
+| [Physical layout](boards/elisionio/eio_core_v1/eio_core_v1_layout.dtsi) | 62 physical keys written one row at a time, LED strip order as matrix positions, and per-layer colors per matrix position. Dimensions are in hundredths of one key unit. A row whose keys are not all one unit tall, such as an ISO Enter, lists them in a `keys` table of `<width height x y rotation origin_x origin_y>` instead. |
 
 The matrix has five rows and fourteen columns. The bootloader expects application data at
 `0x26000`. Settings occupy `0xEC000–0xF3FFF` and the bootloader occupies `0xF4000–0xFFFFF`.

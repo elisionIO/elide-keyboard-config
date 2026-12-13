@@ -53,7 +53,7 @@ west build -b ph_lite_receiver -s elide -d build-ph-lite-receiver -- "-DBOARD_RO
 - 最终仓库必须结构化。这里只放板级数据，应用逻辑留在 elide；两个板目标各自一个目录，互不引用。
 - 分区边界在两个 DTS 里各写一次，必须一致。
 - `CONFIG_NVS_DATA_CRC=n` 是共享 PH Evo NVS 记录格式的前提，不要改。
-- 配列按物理行写在 `rows`（`widths` 自增，`columns` 给矩阵列），坐标单位是 `unit`（百分之一键宽）；LED 按 strip 顺序在 `leds` 的 `keys` 里写矩阵位置，序号不是按行递增；键↔灯关系只在 `leds` 一侧声明；层灯按矩阵位置写。改配列时 `eio_core_v1_layout.dtsi`、`.keymap` 和 DTS 里的 `actual-key-mask` 要一起改。
+- 配列按物理行写在 `rows`：全是 1u 的排用 `widths`（宽度自增），有非 1u 键（ISO Enter）、不接前一键或旋转键的排改用 `keys` 表格（每键 `<宽 高 x y 旋转 原点x 原点y>`，ZMK 物理布局的写法），`columns` 给矩阵列；坐标单位是 `unit`（百分之一键宽）；LED 按 strip 顺序在 `leds` 的 `keys` 里写矩阵位置，序号不是按行递增；键↔灯关系只在 `leds` 一侧声明；层灯按矩阵位置写。改配列时 `eio_core_v1_layout.dtsi`、`.keymap` 和 DTS 里的 `actual-key-mask` 要一起改。
 - 矩阵是 5 行 14 列的稀疏配列，不要按满格填充。
 - USB VID/PID 只在板级 defconfig 里设置；elide 的默认值是 0，缺了 USB 不会启用。
 - elide 只对 `eio_core_v1` 自动合并 `boards/dual.conf`，接收器不要加。

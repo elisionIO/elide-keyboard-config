@@ -29,7 +29,10 @@
         /* Key geometry: one node per physical row. widths lists the key widths
          * left to right; a key starts where the previous one ends and is "unit"
          * tall. columns gives the matrix column of every key and defaults to
-         * 0, 1, 2, ... */
+         * 0, 1, 2, ... A row that holds a key which is not "unit" tall (an ISO
+         * Enter is two units tall), does not start where the previous one ends
+         * or is rotated lists its keys in a keys table instead, one entry per
+         * key: <width height x y rotation origin_x origin_y>. */
         rows {
             compatible = "elision,layout-rows";
 

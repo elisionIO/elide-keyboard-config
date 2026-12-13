@@ -191,7 +191,7 @@ zephyr_udc0: &usbd {
         };
 
         code_partition: partition@26000 {
-            reg = <0x00026000 0x000c6000>;
+            reg = <0x00026000 0x000ae000>;
         };
 
         storage_partition: partition@ec000 {

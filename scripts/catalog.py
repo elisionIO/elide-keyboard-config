@@ -30,11 +30,43 @@ SCHEMA = 1
 POLICY = "open"
 MAX_RELEASES = 128
 MAX_DEV_ENTRIES = 8
-MAX_PACKAGE_BYTES = 3168 * 512
 MAX_VERSION_LENGTH = 64
-PH_LITE_BOARD_ID = 0x50480001
-PH_LITE_HW_REV = 1
-PH_LITE_LAYOUT_ID = 0x10003
+BOARD_FRAGMENT = (
+    Path(__file__).resolve().parents[1]
+    / "boards/elisionio/eio_core_v1/eio_core_v1_bootloader.dtsi"
+)
+
+
+def read_board(fragment=BOARD_FRAGMENT):
+    """Read the board identity and application slot the catalog accepts packages for."""
+    text = re.sub(r"/\*[^*]*\*+(?:[^/*][^*]*\*+)*/|//[^\n]*", " ", fragment.read_text(encoding="utf-8"))
+    node = re.search(r"elide_bootloader:\s*bootloader\s*\{([^}]*)\}", text)
+    app = re.search(
+        r"app_partition:\s*partition@[0-9a-f]+\s*\{[^}]*reg\s*=\s*<\s*0x([0-9a-f]+)\s+0x([0-9a-f]+)\s*>",
+        text,
+    )
+    if not node or not app:
+        raise CatalogError(f"{fragment} has no bootloader node or application partition")
+    cells = {
+        key.replace("-", "_"): int(value, 16)
+        for key, value in re.findall(r"([a-z0-9-]+)\s*=\s*<\s*0x([0-9a-f]+)\s*>", node.group(1))
+    }
+    if not {"board_id", "hw_rev", "layout_id"} <= cells.keys():
+        raise CatalogError(f"{fragment} does not state the board identity")
+    return {
+        "board_id": cells["board_id"],
+        "hw_rev": cells["hw_rev"],
+        "layout_id": cells["layout_id"],
+        "app_base": int(app.group(1), 16),
+        "app_end": int(app.group(1), 16) + int(app.group(2), 16),
+    }
+
+
+BOARD = read_board()
+EIO_BOARD_ID = BOARD["board_id"]
+EIO_HW_REV = BOARD["hw_rev"]
+EIO_LAYOUT_ID = BOARD["layout_id"]
+MAX_PACKAGE_BYTES = (BOARD["app_end"] - BOARD["app_base"]) // 256 * 512
 
 FILE_RE = re.compile(r"^firmware/[A-Za-z0-9][A-Za-z0-9_.-]*[.]app[.]uf2$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -184,8 +216,8 @@ def build_entry(args, package_bytes, sidecar):
     if sidecar.get("mode") != POLICY:
         raise CatalogError(f"sidecar mode must be {POLICY}")
     board = (sidecar.get("board_id"), sidecar.get("hw_rev"), sidecar.get("layout_id"))
-    if board != (PH_LITE_BOARD_ID, PH_LITE_HW_REV, PH_LITE_LAYOUT_ID):
-        raise CatalogError(f"only PH Lite v1 application packages are accepted, the sidecar reports {board}")
+    if board != (EIO_BOARD_ID, EIO_HW_REV, EIO_LAYOUT_ID):
+        raise CatalogError(f"only EVO Core v1 application packages are accepted, the sidecar reports {board}")
     return {
         "version": args.version,
         "channel": args.channel,

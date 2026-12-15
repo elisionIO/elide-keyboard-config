@@ -159,25 +159,27 @@ jobs:
           pip install protobuf==5.29.6 grpcio-tools==1.68.0 grpcio==1.86.0
 
       - name: West build
+        env:
+          KEYBOARD: ${{ matrix.shield }}
         run: |
           set -euo pipefail
           west build -b "${{ matrix.board }}" -s elide -d "build-${{ matrix.artifact-name }}" -- \
             -DBOARD_ROOT="$GITHUB_WORKSPACE" \
+            ${KEYBOARD:+-DSHIELD="$KEYBOARD"} \
             -DELIDE_PROFILE="${{ matrix.profile }}" \
             -Dnanopb_PROTOC_PATH="$GITHUB_WORKSPACE/modules/lib/nanopb/generator/protoc" \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
       - name: Collect firmware
-        run: |
-          set -euo pipefail
-          cp "build-${{ matrix.artifact-name }}/zephyr/zephyr.uf2" "${{ matrix.artifact-name }}.uf2"
+        env:
+          TARGET: ${{ matrix.artifact-name }}
+        run: cp "build-$TARGET/zephyr/zephyr.uf2" "$TARGET.uf2"
 
       - name: Upload firmware
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.artifact-name }}
           path: ${{ matrix.artifact-name }}.uf2
-          if-no-files-found: error
           overwrite: true
 
   publish:

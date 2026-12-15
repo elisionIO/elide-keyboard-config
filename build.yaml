@@ -2,20 +2,16 @@
 # workflow_dispatch builds the release profile.
 include:
   - board: eio_core_v1
+    shield: ph60_sc2_evo
     profile: dev
-    channel: dev
-    package: true
-    artifact-name: Elide-PH-Evo-dev
+    artifact-name: Elide-PH60-SC2-EVO-dev
   - board: eio_core_v1
+    shield: ph60_sc2_evo
     profile: release
-    channel: release
-    package: true
-    artifact-name: Elide-PH-Evo-release
-  - board: ph_lite_receiver
+    artifact-name: Elide-PH60-SC2-EVO-release
+  - board: elide_receiver
     profile: dev
-    package: false
-    artifact-name: Elide-PH-Lite-Receiver-dev
-  - board: ph_lite_receiver
+    artifact-name: Elide-Receiver-dev
+  - board: elide_receiver
     profile: release
-    package: false
-    artifact-name: Elide-PH-Lite-Receiver-release
+    artifact-name: Elide-Receiver-release

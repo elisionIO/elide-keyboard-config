@@ -51,10 +51,13 @@ def read_board(fragment=BOARD_FRAGMENT):
         key.replace("-", "_"): int(value, 16)
         for key, value in re.findall(r"([a-z0-9-]+)\s*=\s*<\s*0x([0-9a-f]+)\s*>", node.group(1))
     }
-    if not {"board_id", "hw_rev", "layout_id"} <= cells.keys():
+    keyboard = (fragment.parents[2] / "shields/ph60_sc2_evo/bootloader.dtsi").read_text(encoding="utf-8")
+    cells.update({key.replace("-", "_"): int(value, 16)
+                  for key, value in re.findall(r"(keyboard-id|hw-rev)\s*=\s*<\s*0x([0-9a-f]+)\s*>", keyboard)})
+    if not {"controller_id", "keyboard_id", "hw_rev", "layout_id"} <= cells.keys():
         raise CatalogError(f"{fragment} does not state the board identity")
     return {
-        "board_id": cells["board_id"],
+        "board_id": (cells["controller_id"] << 16) | cells["keyboard_id"],
         "hw_rev": cells["hw_rev"],
         "layout_id": cells["layout_id"],
         "app_base": int(app.group(1), 16),
@@ -68,7 +71,7 @@ EIO_HW_REV = BOARD["hw_rev"]
 EIO_LAYOUT_ID = BOARD["layout_id"]
 MAX_PACKAGE_BYTES = (BOARD["app_end"] - BOARD["app_base"]) // 256 * 512
 
-FILE_RE = re.compile(r"^firmware/[A-Za-z0-9][A-Za-z0-9_.-]*[.]app[.]uf2$")
+FILE_RE = re.compile(r"^firmware/[A-Za-z0-9][A-Za-z0-9_.-]*[.]uf2$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 RELEASE_VERSION_RE = re.compile(r"^[0-9]+[.][0-9]+[.][0-9]+$")
@@ -102,10 +105,10 @@ def tag_of(entry):
 def file_of(channel, version):
     if channel == "dev":
         source, run = parse_dev(version)
-        name = f"elide-ph-evo-dev-pr{source}-run{run}" if source.isdigit() else f"elide-ph-evo-dev-main-run{run}"
+        name = f"elide-ph60-sc2-evo-dev-pr{source}-run{run}" if source.isdigit() else f"elide-ph60-sc2-evo-dev-main-run{run}"
     else:
-        name = f"elide-ph-evo-{version}"
-    return f"firmware/{name}.app.uf2"
+        name = f"elide-ph60-sc2-evo-{version}"
+    return f"firmware/{name}.uf2"
 
 
 def check_entry(entry):
@@ -217,7 +220,7 @@ def build_entry(args, package_bytes, sidecar):
         raise CatalogError(f"sidecar mode must be {POLICY}")
     board = (sidecar.get("board_id"), sidecar.get("hw_rev"), sidecar.get("layout_id"))
     if board != (EIO_BOARD_ID, EIO_HW_REV, EIO_LAYOUT_ID):
-        raise CatalogError(f"only EVO Core v1 application packages are accepted, the sidecar reports {board}")
+        raise CatalogError(f"only PH60 SC2 EVO application packages are accepted, the sidecar reports {board}")
     return {
         "version": args.version,
         "channel": args.channel,
@@ -330,8 +333,8 @@ def parse_args(argv):
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--root", type=Path, required=True, help="root of the releases branch working tree")
-    parser.add_argument("--package", type=Path, required=True, help="the .app.uf2 to publish")
-    parser.add_argument("--sidecar", type=Path, required=True, help="the .app.uf2.json sidecar written next to the package")
+    parser.add_argument("--package", type=Path, required=True, help="the .uf2 to publish")
+    parser.add_argument("--sidecar", type=Path, required=True, help="the .uf2.json sidecar written next to the package")
     parser.add_argument("--channel", choices=("dev", "release"), required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--profile", choices=("dev", "release"), required=True)

@@ -1,20 +1,45 @@
-# PH EIO config
+# elide-keyboard-config
 
-The target `eio_core_v1` describes the PH60-SC V2 Evo ANSI keyboard. The matrix,
-per-key coordinates, LED strip order and default bindings come from the adjacent PH Design Evo
-configuration. The partition boundaries and USB IDs were checked against the Evo firmware
-archive. [PH Design source](https://github.com/ph-design/ph_lite-zmk-config/tree/a58199c1388a508c5c06ceef11fa22a545e7f745/boards/shields/PH60-SC_V2_EVO)
-[Evo board source](https://github.com/elisionIO/evo-firmware/tree/5fb2c42ee27982f1029cdd7469280cab1f5e13a5/config/boards/phdesign/ph_lite_evo)
+The controller is `eio_core_v1` (formerly PH Lite). The `ph60_sc2_evo`
+shield describes the elisionIO PH60 SC2 EVO ANSI keyboard.
+Its [Init settings](boards/shields/ph60_sc2_evo/bootloader.dtsi) select
+physical Esc for USB recovery.
+
+```dts
+boot-key = <0 0>;              /* Esc (row, column) */
+recovery-leds = <&led_strip>;  /* Light the boot key in REC */
+```
+
+Use zero-based matrix coordinates. Changing the key also moves the indicator
+to the corresponding LED in the layout. Init reads the matrix, GPIOs, power
+and SPI parameters from the shield overlay at build time. Keep those values
+in the overlay only. Omit `recovery-leds` for a key without RGB, or both
+properties for a keyboard without this shortcut.
+
+The matrix, key positions, LED order and default bindings were adapted from the original
+[PH Design configuration](https://github.com/ph-design/ph_lite-zmk-config/tree/a58199c1388a508c5c06ceef11fa22a545e7f745/boards/shields/PH60-SC_V2_EVO).
+The USB IDs come from the
+[Evo board source](https://github.com/elisionIO/evo-firmware/tree/5fb2c42ee27982f1029cdd7469280cab1f5e13a5/config/boards/phdesign/ph_lite_evo).
 
 | File | Purpose |
 | --- | --- |
-| [Board DTS](boards/elisionio/eio_core_v1/eio_core_v1.dts) | Board wiring, matrix debounce, USB endpoints and Flash partitions |
-| [Default keymap](boards/elisionio/eio_core_v1/eio_core_v1.keymap) | Five Devicetree layers indexed by matrix position |
-| [Physical layout](boards/elisionio/eio_core_v1/eio_core_v1_layout.dtsi) | 62 physical keys written one row at a time, LED strip order as one `<row column>` cell array per LED, and per-layer colors per matrix position. Dimensions are in hundredths of one key unit. A row whose keys are not all one unit tall, such as an ISO Enter, lists them in a `keys` table, one comma-separated `<width height x y rotation origin_x origin_y>` cell array per key, instead. |
+| [Board DTS](boards/elisionio/eio_core_v1/eio_core_v1.dts) | Controller, MCU, power and USB endpoints |
+| [Init fragment](boards/elisionio/eio_core_v1/eio_core_v1_bootloader.dtsi) | Controller ID, USB recovery IDs, flash layout, selector, slots and journal |
+| [Keyboard shield](boards/shields/ph60_sc2_evo/ph60_sc2_evo.overlay) | Matrix, wake positions, RGB strip, IMU, power and peripherals |
+| [Keyboard profile](boards/shields/ph60_sc2_evo/ph60_sc2_evo.conf) | Product name, PID, battery, lighting and radio settings |
+| [Keyboard recovery](boards/shields/ph60_sc2_evo/bootloader.dtsi) | Controller include, keyboard ID, revision, product and RGB power |
+| [Default keymap](boards/shields/ph60_sc2_evo/ph60_sc2_evo.keymap) | Five Devicetree layers indexed by matrix position |
+| [Physical layout](boards/shields/ph60_sc2_evo/ph60_sc2_evo_layout.dtsi) | 62 physical keys written one row at a time, LED strip order as one `<row column>` cell array per LED, and per-layer colors per matrix position. Dimensions are in hundredths of one key unit. A row whose keys are not all one unit tall, such as an ISO Enter, lists them in a `keys` table, one comma-separated `<width height x y rotation origin_x origin_y>` cell array per key, instead. |
 
-The matrix has five rows and fourteen columns. The bootloader expects application data at
-`0x26000`. Settings occupy `0xEC000–0xF3FFF` and the bootloader occupies `0xF4000–0xFFFFF`.
-Elide uses its own Settings keys, with the PH Evo NVS record format on this shared partition.
+The matrix has five rows and fourteen columns. EVO layout `0x00020002` keeps only the
+4 KiB MBR at address zero. The application occupies
+`[0x1000, 0xD4000)` (844 KiB). Init reserves `[0xD4000, 0xEC000)` for two metadata
+pages and two boot slots. Settings occupy `[0xEC000, 0xF4000)`. The selector, reserved
+space, MBR parameters and application journal occupy `[0xF4000, 0x100000)`.
+Older EVO units with S140 and vectors at `0x26000` need a backed-up SWD
+migration of the boot chain and application before using this layout.
+The receiver below keeps its separate bootloader and addresses.
+Elide uses its own Settings keys and the PH60 SC2 EVO NVS record format.
 
 The keyboard provides USB NKRO and Raw HID configuration. Elide's BLE, ESB and combined
 profiles use this same board description. Fn is at matrix row 4, column 11. The arrow toggle is at row 3,
@@ -23,10 +48,11 @@ The RGB strip uses the layout's LED order and starts off with fresh Settings. Th
 driver uses a GPIO power domain. Tap and carry guard can enable sampling. Enter at row 2,
 column 12 and USB VBUS can wake the board from System OFF.
 
-The `ph_lite_receiver` target exposes the ESB receiver over USB HID. Its status LED
-uses PWM on P0.15, and it uses the same application and Settings partition boundaries.
+The `elide_receiver` target exposes the ESB receiver over USB HID. Its status LED
+uses PWM on P0.15. Its application occupies `[0x26000, 0xEC000)` (792 KiB).
+The receiver has its own boot layout. Both boards use the same Settings boundaries.
 
-## PH Evo shortcuts
+## PH60 SC2 EVO shortcuts
 
 | Hold | Key | Action |
 | --- | --- | --- |
@@ -41,22 +67,35 @@ The combined profile supports all three output selections. RGB shortcuts apply c
 
 ## Build with Elide
 
-Place `elide` and `ph_eio_config` next to each other in the west workspace. Initialize Zephyr
+Place `elide` and `elide-keyboard-config` next to each other in the west workspace. Initialize Zephyr
 and its dependencies using the [Elide build instructions](https://github.com/elisionIO/elide).
 Run the following from the west workspace root in PowerShell.
 
 ```powershell
-$boardRoot = (Resolve-Path ./ph_eio_config).Path
-west build -b eio_core_v1 -s elide -d build-ph-eio -- "-DBOARD_ROOT=$boardRoot"
-west build -b ph_lite_receiver -s elide -d build-ph-lite-receiver -- "-DBOARD_ROOT=$boardRoot"
+$boardRoot = (Resolve-Path ./elide-keyboard-config).Path
+west build -b eio_core_v1 -s elide -d build-evo -- -DSHIELD=ph60_sc2_evo "-DBOARD_ROOT=$boardRoot"
+west build -b elide_receiver -s elide -d build-receiver -- "-DBOARD_ROOT=$boardRoot"
 ```
 
-The build uses the PH Evo USB IDs and generates `build-ph-eio/zephyr/zephyr.uf2`.
+Use matching Elide and Init revisions. Elide builds one `zephyr/zephyr.uf2` per
+target. For an open Init device, open `INDEX.HTM` on the read-only recovery
+volume, select the UF2 and confirm the source, even when the keyboard matches.
+
+## Adding a keyboard
+
+Reuse the controller directory and add a shield. Give each keyboard a unique
+16-bit ID on that controller. The high 16 bits of the manifest target identify
+the controller, the low 16 bits identify the keyboard. EVO uses `0x45490001`.
+Declare the actual pins and peripherals in the overlay, the product options in
+the shield configuration, and its recovery parameters in `bootloader.dtsi`.
+Include the controller fragment exactly once. The flash layout ID is independent
+of the physical key layout. Add dev and release entries to `build.yaml`.
+Select the same pair in Init with `-DEIO_BOARD=eio_core_v1 -DEIO_KEYBOARD=ph60_sc2_evo`.
 
 ## Continuous integration
 
-`.github/workflows/build.yml` compiles Elide for both boards and uploads each board's `.uf2` as a
-workflow artifact named after the `artifact-name` in `build.yaml`.
+The workflow copies each target's single UF2 to `<artifact-name>.uf2`.
+Elide emits the Init manifest for keyboards. The receiver uses standard Zephyr UF2.
 
 | Trigger | Profile | Release |
 | --- | --- | --- |

@@ -51,7 +51,7 @@ class CatalogTest(unittest.TestCase):
         self.root.mkdir()
         self.pkg_dir = self.base / "pkg"
         self.pkg_dir.mkdir()
-        self.package, self.sidecar = make_package(self.pkg_dir, "elide-ph-evo.app.uf2")
+        self.package, self.sidecar = make_package(self.pkg_dir, "elide-ph60-sc2-evo.uf2")
 
     def run_catalog(self, version, *, channel="dev", profile="dev", allow_overwrite=False,
                     created_at=None, dry_run=False):
@@ -85,7 +85,7 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue(result["changed"])
         self.assertEqual(result["tag"], "dev-pr12-run5")
-        self.assertEqual(result["entry"]["file"], "firmware/elide-ph-evo-dev-pr12-run5.app.uf2")
+        self.assertEqual(result["entry"]["file"], "firmware/elide-ph60-sc2-evo-dev-pr12-run5.uf2")
         entries = self.entries()
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["version"], "dev.12.5")
@@ -96,12 +96,12 @@ class CatalogTest(unittest.TestCase):
         code, result, _ = self.run_catalog("dev.main.3")
         self.assertEqual(code, 0)
         self.assertEqual(result["tag"], "dev-main-run3")
-        self.assertEqual(result["entry"]["file"], "firmware/elide-ph-evo-dev-main-run3.app.uf2")
+        self.assertEqual(result["entry"]["file"], "firmware/elide-ph60-sc2-evo-dev-main-run3.uf2")
         self.assertEqual([item["version"] for item in self.entries()], ["dev.main.3"])
 
     def test_same_source_keeps_latest_run(self):
         self.run_catalog("dev.12.5")
-        old_file = self.root / "firmware/elide-ph-evo-dev-pr12-run5.app.uf2"
+        old_file = self.root / "firmware/elide-ph60-sc2-evo-dev-pr12-run5.uf2"
         code, result, _ = self.run_catalog("dev.12.7")
         self.assertEqual(code, 0)
         self.assertEqual(result["deleteTags"], ["dev-pr12-run5"])
@@ -113,7 +113,7 @@ class CatalogTest(unittest.TestCase):
         self.assertFalse(result["changed"])
         self.assertEqual(result["deleteTags"], [])
         self.assertEqual([item["version"] for item in self.entries()], ["dev.12.7"])
-        self.assertTrue((self.root / "firmware/elide-ph-evo-dev-pr12-run7.app.uf2").is_file())
+        self.assertTrue((self.root / "firmware/elide-ph60-sc2-evo-dev-pr12-run7.uf2").is_file())
 
     def test_dev_eviction_keeps_eight(self):
         result = None
@@ -126,7 +126,7 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(len(versions), 8)
         self.assertNotIn("dev.1.1", versions)
         self.assertIn("dev.9.1", versions)
-        self.assertFalse((self.root / "firmware/elide-ph-evo-dev-pr1-run1.app.uf2").exists())
+        self.assertFalse((self.root / "firmware/elide-ph60-sc2-evo-dev-pr1-run1.uf2").exists())
         self.assertIn("dev-pr1-run1", result["deleteTags"])
 
     def test_release_overwrite_requires_flag(self):
@@ -147,7 +147,7 @@ class CatalogTest(unittest.TestCase):
     def test_selfcheck_rejects_orphan_file(self):
         self.run_catalog("dev.12.5")
         before = (self.root / "releases.json").read_text(encoding="utf-8")
-        (self.root / "firmware" / "stray.app.uf2").write_bytes(b"x" * 512)
+        (self.root / "firmware" / "stray.uf2").write_bytes(b"x" * 512)
         code, _, err = self.run_catalog("dev.13.1")
         self.assertEqual(code, 1)
         self.assertIn("orphan file", err)

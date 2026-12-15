@@ -1,0 +1,6 @@
+board:
+  name: elide_receiver
+  full_name: elisionIO Elide Receiver
+  vendor: elisionio
+  socs:
+    - name: nrf52840

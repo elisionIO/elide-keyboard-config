@@ -1,9 +1,5 @@
 if BOARD_EIO_CORE_V1
 
-config ELIDE_PRODUCT_NAME
-	string
-	default "PH60 SC2 EVO"
-
 if LOG
 
 config LOG_DEFAULT_LEVEL

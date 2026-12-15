@@ -1,16 +1,9 @@
 /*
  * Bootloader layout and identity for eio_core_v1.
  *
- * elide.init reads this file at configure time and generates its board header
- * and linker scripts from it, so it is deliberately not included by
- * eio_core_v1.dts and must stay self-contained: no #include, one partition or
- * one property per line, and no nested braces inside a node body.
- *
- * The application keeps its own coarse partitions in eio_core_v1.dts. The
- * boundaries the two files share (application, settings, boot window) must
- * match; the bootloader splits the application tail into slot metadata and
- * two boot slots, and the boot window into selector, reserved, MBR parameter
- * page and journal.
+ * The keyboard shield includes this controller fragment. Elide Init reads it at
+ * configure time for its board header and linker scripts. Keep it standalone
+ * with no includes, one partition or property per line.
  *
  * Copyright (c) 2025 Team PHDesign
  * SPDX-License-Identifier: MIT
@@ -19,12 +12,9 @@
 / {
     elide_bootloader: bootloader {
         compatible = "elisionio,elide-bootloader";
-        board-id = <0x50480001>;
-        layout-id = <0x00010003>;
-        hw-rev = <0x1>;
-        board-id-text = "EIO-Core-v1-main-unit";
+        controller-id = <0x4549>;
+        layout-id = <0x00020002>;
         usb-manufacturer = "elisionIO";
-        usb-product = "EVO Core v1";
         usb-vid = <0x5048>;
         usb-pid = <0xff00>;
         uf2-family = <0xada52840>;
@@ -36,9 +26,6 @@
         boot-ram-base = <0x20008000>;
         retained-word = <0x20007f7c>;
         dfu-pin = <0x12>;
-        rgb-power-enable-pin = <0x1b>;
-        rgb-power-active-high = <0x1>;
-        rgb-startup-delay-us = <0x1388>;
     };
 };
 
@@ -48,8 +35,8 @@
         #address-cells = <1>;
         #size-cells = <1>;
 
-        mbr_partition: partition@0 { reg = <0x00000000 0x00026000>; };
-        app_partition: partition@26000 { reg = <0x00026000 0x000ae000>; };
+        mbr_partition: partition@0 { reg = <0x00000000 0x00001000>; };
+        app_partition: partition@1000 { reg = <0x00001000 0x000d3000>; };
         slot_meta_partition: partition@d4000 { reg = <0x000d4000 0x00002000>; };
         boot_slot1_partition: partition@d6000 { reg = <0x000d6000 0x0000b000>; };
         boot_slot2_partition: partition@e1000 { reg = <0x000e1000 0x0000b000>; };

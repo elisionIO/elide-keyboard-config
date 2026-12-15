@@ -1,0 +1,17 @@
+/*
+ * Copyright (c) 2025 Team PHDesign
+ * Copyright (c) 2021 The ZMK Contributors
+ * SPDX-License-Identifier: MIT
+ */
+
+#include "../../elisionio/eio_core_v1/eio_core_v1_bootloader.dtsi"
+
+&elide_bootloader {
+    keyboard-id = <0x0001>;
+    hw-rev = <0x1>;
+    board-id-text = "eio_core_v1/ph60_sc2_evo";
+    usb-product = "PH60 SC2 EVO";
+
+    boot-key = <0 0>;              /* Esc (row, column) */
+    recovery-leds = <&led_strip>;  /* Light the boot key in REC */
+};

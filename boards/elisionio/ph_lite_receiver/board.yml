@@ -1,6 +1,0 @@
-board:
-  name: ph_lite_receiver
-  full_name: PH Lite Receiver for Elide
-  vendor: elisionio
-  socs:
-    - name: nrf52840

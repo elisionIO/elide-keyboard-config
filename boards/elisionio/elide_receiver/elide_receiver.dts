@@ -5,8 +5,8 @@
 #include <zephyr/dt-bindings/pwm/pwm.h>
 
 / {
-    model = "PH Lite Receiver for Elide";
-    compatible = "elisionio,ph-lite-receiver";
+    model = "elisionIO Elide Receiver";
+    compatible = "elisionio,elide-receiver";
 
     chosen {
         zephyr,code-partition = &code_partition;

@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from changelog import collect, entries
 from release import release_notes, version_for
 
 
@@ -33,36 +34,100 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 version_for("push", "", run, "1")
 
-    def test_changelog_filters_channel_and_uses_titles_only(self):
-        from changelog import subjects
-        head = "c"*40
-        def item(sha, preview):
-            return {"draft": False, "prerelease": preview, "body": "<!-- elide-ota-v1\n" +
-                    json.dumps({"schema": 1, "configCommit": sha}) + "\n-->"}
+    @staticmethod
+    def block(payload):
+        return ("Internal title\n\n[elide:changelog:v1]\n" + payload
+                + "\n[/elide:changelog]\n\nExtra metadata")
+
+    @staticmethod
+    def published(version, sha, notes=(), parents=()):
+        preview = version.startswith("pre-")
+        body = release_notes(version, sha, "e" * 40, {"include": []}, None,
+                             [{"sha": sha, "subject": subject} for subject in notes], parents)
+        return {"draft": False, "prerelease": preview, "tag_name": version if preview else "v" + version,
+                "body": body}
+
+    def test_only_one_isolated_block_is_published(self):
+        marked = self.block('{"zh-CN":["第一条","另一条","第一条"]}')
+        self.assertEqual(entries(marked.replace("\n", "\r\n")), ["第一条", "另一条"])
+        for text in ["Log: title", "标题\n\n日志：未标记", "unmarked", marked + "\n\n" + marked,
+                     marked.replace("[/elide:changelog]", ""), marked.replace(":v1]", ":v2]"),
+                     marked.replace("[elide:", "> [elide:"), marked.replace("[/elide:", " [/elide:"),
+                     marked.replace("]\n\nExtra", "]\nExtra"), marked.replace("\n\n[", "\n["),
+                     marked.replace("第一条", "[elide:changelog:v1]")]:
+            with self.subTest(text=text):
+                self.assertEqual(entries(text), [])
+
+    def test_reject_ambiguous_or_oversized_payloads(self):
+        for payload in ['{}', 'null', '{"zh-CN":"text"}', '{"zh-CN":["a"],"en":["b"]}',
+                        '{"zh-CN":["one"],"zh-CN":["two"]}', '{"zh-CN":[]}', '{"zh-CN":[1]}',
+                        '{"zh-CN":["a",["nested"]]}', '{"zh-CN":["\\n"]}', '{"zh-CN":[""]}',
+                        '{"zh-CN":["a",{}]}', '{"zh-CN":["\\ud800"]}', '{"zh-CN":[" a "]}',
+                        '{"zh-CN":["a"]}\n{}', '{"zh-CN":["a"]}' + ' ' * 4096,
+                        json.dumps({"zh-CN": ["x" * 161]}), json.dumps({"zh-CN": ["a"] * 9})]:
+            with self.subTest(payload=payload[:32]):
+                self.assertEqual(entries(self.block(payload)), [])
+
+    def test_history_excludes_drafts_and_other_channels(self):
+        base, head = "b" * 40, "c" * 40
+        previous = self.published("pre-10.1", base, ["Earlier note"])
+
         def api(path):
             if "/releases?" in path:
-                return [item("a"*40, True), item("b"*40, False)]
-            self.assertTrue(path.endswith("b"*40 + "..." + head))
-            return {"status": "ahead", "commits": [
-                {"sha": "d"*40, "commit": {"message": "First"}},
-                {"sha": head, "commit": {"message": "Last\n\nHidden body"}}]}
-        self.assertEqual(subjects("x/y", head, False, api), [
-            {"sha": head, "subject": "Last"}, {"sha": "d"*40, "subject": "First"}])
-        self.assertEqual(subjects("x/y", "a"*40, True, api), [])
+                return [dict(previous, draft=True), self.published("0.5.0", "a" * 40), previous]
+            self.assertTrue(path.endswith(base + "..." + head))
+            return {"status": "ahead", "total_commits": 2, "commits": [
+                {"sha": "d" * 40, "commit": {"message": "Never expose this title"}},
+                {"sha": head, "commit": {"message": self.block('{"zh-CN":["第一条","第二条"]}')}}]}
+
+        data = collect("x/y", head, "pre-11.1", api)
+        self.assertEqual(data["changes"], [{"sha": head, "subject": t} for t in ["第一条", "第二条"]])
+        self.assertEqual(data["history"], [{"version": "pre-10.1", "configCommit": base,
+                                         "elideCommit": "e" * 40,
+                                         "changes": [{"sha": base, "subject": "Earlier note"}]}])
+        self.assertEqual(collect("x/y", base, "pre-10.2", api)["changes"], [])
+
+    def test_history_requires_matching_release_and_both_commits(self):
+        sha = "a" * 40
+        old = self.published("0.5.0", sha)
+        baseline = {"version": "0.5.0", "configCommit": sha, "elideCommit": "e" * 40, "changes": []}
+        for link, expected in [(baseline, 2), (dict(baseline, elideCommit="d" * 40), 1),
+                               (dict(baseline, configCommit="d" * 40), 1)]:
+            newer = self.published("0.5.1", sha, parents=[link])
+            data = collect("x/y", sha, "0.5.2", lambda _: [newer, old])
+            self.assertEqual(len(data["history"]), expected)
+        self.assertEqual(collect("x/y", sha, "0.4.0", lambda _: [old])["history"], [])
+
+    def test_truncated_comparison_never_claims_a_complete_range(self):
+        head = "c" * 40
+        row = {"sha": head, "commit": {"message": self.block('{"zh-CN":["Published"]}')}}
+
+        def api(path):
+            if "/releases?" in path:
+                return [self.published("pre-9.1", "b" * 40)]
+            if "/compare/" in path:
+                return {"status": "ahead", "total_commits": 2, "commits": [row]}
+            return row
+
+        self.assertEqual(collect("x/y", head, "pre-10.1", api),
+                         {"changes": [{"sha": head, "subject": "Published"}], "history": []})
 
     def test_first_release_escapes_markdown_and_index(self):
-        from changelog import subjects
-        sha = "a"*40
+        sha = "a" * 40
         def api(path):
             if "/releases?" in path:
                 return []
-            return {"sha": sha, "commit": {"message": "Fix <button> --> @owner\nbody"}}
-        changes = subjects("x/y", sha, True, api)
-        text = release_notes("pre-1.1", sha, "b"*40, {"include": []}, None, changes)
+            return {"sha": sha, "commit": {"message": self.block('{"zh-CN":["Fix <button> --> @owner"]}')}}
+        data = collect("x/y", sha, "pre-1.1", api)
+        text = release_notes("pre-1.1", sha, "b" * 40, {"include": []}, None, **data)
         self.assertIn("## 更新日志", text)
         self.assertIn("Fix &lt;button&gt;", text)
         self.assertEqual(text.count("-->"), 1)
-        self.assertEqual(json.loads(text.split("<!-- elide-ota-v1\n")[1].split("\n-->")[0])["changes"], changes)
+        self.assertNotIn("Internal title", text)
+        self.assertNotIn("Extra metadata", text)
+        index = json.loads(text.split("<!-- elide-ota-v1\n")[1].split("\n-->")[0])
+        self.assertEqual((index["changes"], index["history"]), (data["changes"], []))
+        self.assertIn("本次发布未提供更新说明", self.published("pre-1.1", sha)["body"])
 
     def test_index_separates_receiver_from_init_and_distinguishes_hashes(self):
         matrix = {"include": [

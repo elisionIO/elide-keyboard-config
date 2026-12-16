@@ -229,8 +229,9 @@ jobs:
           path: firmware
           merge-multiple: true
 
-      - name: Collect public Config commit titles since the previous release on this channel
+      - name: Collect marked Config notes and verified history for this release channel
         env:
+          VERSION: ${{ needs.matrix.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/changelog.py > changes.json
 
@@ -246,7 +247,7 @@ jobs:
           from scripts.release import release_notes
           print(release_notes(os.environ["VERSION"], os.environ["GITHUB_SHA"], os.environ["ELIDE_SHA"],
                               json.loads(os.environ["MATRIX"]), Path("firmware"),
-                              json.loads(Path("changes.json").read_text())))
+                              **json.loads(Path("changes.json").read_text())))
           PY
 
       - name: Publish complete firmware set

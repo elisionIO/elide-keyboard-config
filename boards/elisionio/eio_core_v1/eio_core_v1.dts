@@ -20,7 +20,6 @@
 
     elide_hid: elide-hid {
         compatible = "zephyr,hid-device";
-        label = "Elide Raw HID";
         in-report-size = <64>;
         in-polling-period-us = <1000>;
         out-report-size = <64>;

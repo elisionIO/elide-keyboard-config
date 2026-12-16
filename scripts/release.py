@@ -27,7 +27,7 @@ def version_for(event, version, run, attempt):
     return version, tag
 
 
-def release_notes(version, config_sha, elide_sha, matrix, directory, changes=()):
+def release_notes(version, config_sha, elide_sha, matrix, directory, changes=(), history=()):
     """Keep the machine-readable index in the body. Attach only the UF2 files."""
     targets = []
     for item in matrix["include"]:
@@ -53,14 +53,15 @@ def release_notes(version, config_sha, elide_sha, matrix, directory, changes=())
             raise ValueError("Define how Link identifies the new firmware target")
         targets.append(target)
     index = {"schema": 1, "version": version, "configCommit": config_sha,
-             "elideCommit": elide_sha, "targets": targets, "changes": list(changes)}
+             "elideCommit": elide_sha, "targets": targets, "changes": list(changes),
+             "history": list(history)}
     lines = []
     for change in changes:
         title = html.escape(change["subject"]).replace("@", "&#64;")
         title = re.sub(r"([\\`*_\[\]~|])", r"\\\1", title)
         lines.append("- " + title + " (" + change["sha"][:8] + ")")
     if not lines:
-        lines.append("- Config 无新增提交，本次构建使用下方指定的 Elide 版本。")
+        lines.append("- 本次发布未提供更新说明。")
     payload = json.dumps(index, separators=(",", ":"), ensure_ascii=False)
     payload = payload.replace("<", r"\u003c").replace(">", r"\u003e")
     return (

@@ -128,4 +128,31 @@ only the workflow's own `GITHUB_TOKEN`.
 
 The board data adapted from PH Design is covered by the [MIT license](LICENSE).
 
-Release notes list up to 50 public Config commit subjects since the previous publication on the same channel, newest first. The first publication uses the current commit. Private Elide changes are identified by the pinned SHA only. No private commit messages or author details are copied to public Releases.
+## User-facing release notes
+
+For changes that affect keyboard owners, add one isolated three-line block to
+the public Config commit body. Leave a blank line above it and below it if
+more text follows. Describe the visible result and any action the user needs.
+
+```text
+[elide:changelog:v1]
+{"zh-CN":["示例：键盘在 USB 设备列表中显示型号。","示例：重新连接键盘后生效。"]}
+[/elide:changelog]
+```
+
+The JSON line accepts only `zh-CN`, with 1–8 printable strings of 1–160 characters
+each. Keep the JSON on one line of at most 4,096 characters. Duplicate blocks,
+duplicate JSON keys, extra fields and invalid entries discard the entire block.
+Unmarked commits contribute no text. Commit titles, authors and private Elide
+messages are never collected for new notes. Older public Releases may already
+contain Config titles.
+
+The top-level `changes` list covers the interval since the previous publication
+on this channel, newest commits first. The first release uses its own commit.
+Multiple lines on one commit share its SHA. Deduplicate by SHA and text together.
+The optional `history` list holds up to 12 preceding releases on the same channel,
+newest first. Each carries its own `version`, `configCommit`, `elideCommit` and
+`changes`. Stop before the installed release when aggregating the notes. If the
+installed version is absent or its known revisions disagree, display only the
+selected release's notes. A truncated comparison or more than 50 current notes
+omits history to avoid presenting a partial interval as complete.

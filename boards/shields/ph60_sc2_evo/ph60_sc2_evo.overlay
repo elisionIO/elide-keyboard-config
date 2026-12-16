@@ -10,6 +10,8 @@
 #include "ph60_sc2_evo_layout.dtsi"
 #include "bootloader.dtsi"
 
+&elide_hid { label = "PH60 SC2 EVO"; };
+
 / {
     model = "elisionIO PH60 SC2 EVO";
 

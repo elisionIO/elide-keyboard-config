@@ -35,16 +35,17 @@ west build -b elide_receiver -s elide -d build-receiver -- "-DBOARD_ROOT=$boardR
 
 ## CI
 
-`.github/workflows/build.yml` 编译 elide 固件，键盘与接收器各复制并上传单个 `.uf2`，格式由 Elide 的构建目标决定；手动触发时再发一个 prerelease：
+`.github/workflows/build.yml` 为每个目标上传一个 UF2。构建矩阵运行前解析一次 Elide 提交，键盘与接收器使用相同的源码版本。
 
 | 文件 | 职责 |
 | --- | --- |
 | `build.yaml` | 构建矩阵包含主控板、键盘 shield、profile与 artifact 名 |
-| `.github/workflows/build.yml` | `matrix` 按事件选 profile 读矩阵；`build` 逐条编译并上传 artifact；`publish` 在手动触发时发 prerelease |
+| `.github/workflows/build.yml` | `matrix` 固定源码、版本和目标，`build` 编译，`publish` 在所有目标成功后发布 |
+| `scripts/release.py` | 生成设备版本、标签和供 Link 读取的 Release 正文。测试命令为 `python scripts/test_release.py` |
 | `scripts/catalog.py` | 维护 `releases.json` 与 `firmware/`（包策略固定 `open`），只用标准库；当前没有 workflow 调用它 |
 | `scripts/test_catalog.py` | `catalog.py` 的本地回归测试，`python scripts/test_catalog.py` |
 
-触发方式：`pull_request` 与 `push` 到 `main` 编 dev profile 并上传 artifact，不发 Release；`workflow_dispatch` 编 release profile，上传 artifact 后发 tag `v<version>` 的 prerelease。`allow-overwrite` 为真时先删掉同 tag 的 Release 与 tag 再重建，否则已存在就失败。
+PR 编译 dev 并上传 artifact。Config 的 main 推送使用 release 配置发布 `pre-<run>.<attempt>` 预览版。手动从 main 运行并填写 `MAJOR.MINOR.PATCH` 发布正式版 `v<version>`。两种渠道共用 15 字节设备版本限制。已存在的标签不可覆盖。
 
 前提：仓库 secret 里有 `EIO_APP_CLIENT_ID` 与 `EIO_APP_PRIVATE_KEY`（GitHub App，装在 `elisionIO/elide` 上，Contents: Read），`build` 用它签发的只读 token 检出 elide。`publish` 只用 workflow 自带的 `GITHUB_TOKEN`，job 级 `contents: write`，不引入签名密钥或 PAT。
 

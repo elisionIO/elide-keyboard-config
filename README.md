@@ -100,17 +100,32 @@ Elide emits the Init manifest for keyboards. The receiver uses standard Zephyr U
 | Trigger | Profile | Release |
 | --- | --- | --- |
 | Pull request | dev | none |
-| Push to `main` | dev | none |
-| Manual `workflow_dispatch` | release | prerelease `v<version>` |
+| Push to Config `main` | release | prerelease `pre-<run>.<attempt>` |
+| Manual `workflow_dispatch` on `main` | release | stable `v<version>` |
 
-Run a build from the Actions tab: open the workflow, choose **Run workflow**, fill in `version`
-(`MAJOR.MINOR.PATCH`) and optionally `elide-ref` (default `main`; pin a SHA or tag to build a fixed
-Elide revision). A manual run publishes a prerelease tagged `v<version>` with both `.uf2` files
-attached. Set `allow-overwrite` to replace an existing release with the same version; otherwise the
-run fails when the release or tag already exists.
+The workflow resolves Elide to one commit before starting either build. A push to the
+separate Elide repository alone does not trigger this workflow. A preview is skipped
+if Config main has advanced. Previous tags are never moved or overwritten.
+
+For a stable release, select **Actions → Build firmware → Run workflow** on `main`.
+Enter `MAJOR.MINOR.PATCH` and choose `main` or a full Elide commit SHA. To ship the
+sources tested in a preview, use its Elide SHA and verify that Config is still at its
+recorded commit. Use an Elide revision supporting `ELIDE_RELEASE_VERSION`. DeviceInfo
+reports the preview tag or the stable version without the leading `v` (up to 15 bytes).
+
+Each GitHub Release has two UF2 assets. Its raw body contains a JSON index between
+`<!-- elide-ota-v1` and `-->` with the version, both commit IDs, target roles, asset names,
+sizes and SHA-256 hashes. For EVO it also records the ELIM identity, application base,
+padded length and image hash. The receiver uses a different bootloader.
+
+Use the GitHub Releases API to read the stable channel from `releases/latest`. For
+previews, list non-draft prereleases and compare the numeric run and attempt in
+`pre-<run>.<attempt>`. These open builds do not authenticate the firmware author.
 
 The `build` job checks out `elisionIO/elide` with a read-only GitHub App installation token, so the
 repository secrets `EIO_APP_CLIENT_ID` and `EIO_APP_PRIVATE_KEY` must exist. The `publish` job uses
 only the workflow's own `GITHUB_TOKEN`.
 
 The board data adapted from PH Design is covered by the [MIT license](LICENSE).
+
+Release notes list up to 50 public Config commit subjects since the previous publication on the same channel, newest first. The first publication uses the current commit. Private Elide changes are identified by the pinned SHA only. No private commit messages or author details are copied to public Releases.

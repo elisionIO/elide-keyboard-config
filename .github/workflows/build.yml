@@ -7,60 +7,82 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Release version, MAJOR.MINOR.PATCH
+        description: Stable release version (MAJOR.MINOR.PATCH)
         required: true
         type: string
       elide-ref:
-        description: elide ref to build; default main, pin a SHA or tag for releases
+        description: Elide main or full commit SHA to release
         required: false
         default: main
         type: string
-      allow-overwrite:
-        description: Replace an existing release with the same version
-        required: false
-        default: false
-        type: boolean
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 permissions:
   contents: read
 
 jobs:
   matrix:
-    name: Fetch build matrix
+    name: Resolve sources and build matrix
     runs-on: ubuntu-24.04
     outputs:
       build_matrix: ${{ steps.fetch.outputs.build_matrix }}
-      has_valid_build_matrix: ${{ steps.fetch.outputs.has_valid_build_matrix }}
+      elide_sha: ${{ steps.source.outputs.sha }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+
+      - name: Set firmware version
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          python3 scripts/test_release.py
+          python3 scripts/release.py --event "$GITHUB_EVENT_NAME" --version "$VERSION" \
+            --run "$GITHUB_RUN_NUMBER" --attempt "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
       - name: Fetch build matrix
         id: fetch
         env:
-          profile: ${{ github.event_name == 'workflow_dispatch' && 'release' || 'dev' }}
+          profile: ${{ github.event_name == 'pull_request' && 'dev' || 'release' }}
         run: |
           set -euo pipefail
           entries=$(yq -oj -I0 '[.include[] | select(.profile == strenv(profile))]' build.yaml)
-          matrix_content='{"include":'"$entries"'}'
-          if printf '%s' "$matrix_content" | grep -qE '"include":[[:space:]]*\[\]'; then
-            echo "::notice file=build.yaml,title=Empty build matrix::build.yaml has no entry with profile=$profile"
-            echo "has_valid_build_matrix=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "build_matrix=$matrix_content" >> "$GITHUB_OUTPUT"
-            echo "has_valid_build_matrix=true" >> "$GITHUB_OUTPUT"
-            echo "$matrix_content"
-          fi
+          matrix=$(jq -ce '{include: .} | select(.include | length > 0)' <<< "$entries")
+          echo "build_matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+      - name: Mint read-only token for revision lookup
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ secrets.EIO_APP_CLIENT_ID }}
+          private-key: ${{ secrets.EIO_APP_PRIVATE_KEY }}
+          owner: elisionIO
+          repositories: elide
+          permission-contents: read
+
+      - name: Pin a single firmware commit for all boards
+        id: source
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REF: ${{ inputs['elide-ref'] || 'main' }}
+        run: |
+          set -euo pipefail
+          [[ "$REF" == main || "$REF" =~ ^[a-fA-F0-9]{40}$ ]] || { echo "::error::Use main or a full Elide SHA"; exit 1; }
+          sha=$(gh api "repos/elisionIO/elide/commits/$REF" --jq .sha)
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build ${{ matrix.artifact-name }}
     needs: matrix
-    if: needs.matrix.outputs.has_valid_build_matrix == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -85,7 +107,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: elisionIO/elide
-          ref: ${{ inputs['elide-ref'] || 'main' }}
+          ref: ${{ needs.matrix.outputs.elide_sha }}
           path: elide
           token: ${{ steps.app-token.outputs.token }}
           persist-credentials: false
@@ -161,12 +183,18 @@ jobs:
       - name: West build
         env:
           KEYBOARD: ${{ matrix.shield }}
+          VERSION: ${{ needs.matrix.outputs.version }}
         run: |
           set -euo pipefail
+          if [[ -n "$VERSION" ]] && ! grep -q 'ELIDE_RELEASE_VERSION' elide/CMakeLists.txt; then
+            echo "::error::Select an Elide revision that supports release versions"
+            exit 1
+          fi
           west build -b "${{ matrix.board }}" -s elide -d "build-${{ matrix.artifact-name }}" -- \
             -DBOARD_ROOT="$GITHUB_WORKSPACE" \
             ${KEYBOARD:+-DSHIELD="$KEYBOARD"} \
             -DELIDE_PROFILE="${{ matrix.profile }}" \
+            -DELIDE_RELEASE_VERSION="$VERSION" \
             -Dnanopb_PROTOC_PATH="$GITHUB_WORKSPACE/modules/lib/nanopb/generator/protoc" \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
@@ -183,51 +211,61 @@ jobs:
           overwrite: true
 
   publish:
-    name: Publish prerelease
-    needs: build
-    if: github.event_name == 'workflow_dispatch'
+    name: Publish ${{ needs.matrix.outputs.tag }}
+    needs: [matrix, build]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - name: Checkout release metadata tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
       - name: Download firmware
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: firmware
-          pattern: '*'
           merge-multiple: true
 
-      - name: Create prerelease
+      - name: Collect public Config commit titles since the previous release on this channel
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          ELIDE_REF: ${{ inputs['elide-ref'] || 'main' }}
-          ALLOW_OVERWRITE: ${{ inputs['allow-overwrite'] }}
+        run: python3 scripts/changelog.py > changes.json
+
+      - name: Prepare release notes for Link
+        env:
+          MATRIX: ${{ needs.matrix.outputs.build_matrix }}
+          VERSION: ${{ needs.matrix.outputs.version }}
+          ELIDE_SHA: ${{ needs.matrix.outputs.elide_sha }}
+        run: |
+          python3 - <<'PY' > notes.md
+          import json, os
+          from pathlib import Path
+          from scripts.release import release_notes
+          print(release_notes(os.environ["VERSION"], os.environ["GITHUB_SHA"], os.environ["ELIDE_SHA"],
+                              json.loads(os.environ["MATRIX"]), Path("firmware"),
+                              json.loads(Path("changes.json").read_text())))
+          PY
+
+      - name: Publish complete firmware set
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.matrix.outputs.tag }}
         run: |
           set -euo pipefail
-          tag="v$VERSION"
-          release_exists=false
-          tag_exists=false
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            release_exists=true
-          fi
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
-            tag_exists=true
-          fi
-          if [ "$release_exists" = true ] || [ "$tag_exists" = true ]; then
-            if [ "$ALLOW_OVERWRITE" != 'true' ]; then
-              echo "::error::$tag already exists; set allow-overwrite to replace it"
-              exit 1
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            if [[ "$head" != "$GITHUB_SHA" ]]; then
+              echo "::notice::Skipping superseded preview"
+              exit 0
             fi
-            if [ "$release_exists" = true ]; then
-              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag -y
-            else
-              gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag"
-            fi
+            flags=(--prerelease --latest=false)
+          else
+            flags=(--latest)
           fi
-          gh release create "$tag" firmware/*.uf2 \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --prerelease \
-            --title "$tag" \
-            --notes "Elide ref: $ELIDE_REF"
+          existing=$(git ls-remote --refs --tags origin "refs/tags/$TAG")
+          [[ -z "$existing" ]] || { echo "::error::Tag $TAG already exists"; exit 1; }
+          gh release create "$TAG" firmware/*.uf2 "${flags[@]}" \
+            --target "$GITHUB_SHA" --title "Elide $TAG" --notes-file notes.md

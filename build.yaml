@@ -1,5 +1,4 @@
-# CI filters by event: pull_request and push to main build the dev profile,
-# workflow_dispatch builds the release profile.
+# PRs build dev. Main previews and manual stable releases both build release.
 include:
   - board: eio_core_v1
     shield: ph60_sc2_evo
@@ -8,10 +7,10 @@ include:
   - board: eio_core_v1
     shield: ph60_sc2_evo
     profile: release
-    artifact-name: Elide-PH60-SC2-EVO-release
+    artifact-name: Elide-PH60-SC2-EVO
   - board: elide_receiver
     profile: dev
     artifact-name: Elide-Receiver-dev
   - board: elide_receiver
     profile: release
-    artifact-name: Elide-Receiver-release
+    artifact-name: Elide-Receiver

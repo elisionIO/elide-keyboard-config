@@ -81,6 +81,34 @@ Use matching Elide and Init revisions. Elide builds one `zephyr/zephyr.uf2` per
 target. For an open Init device, open `INDEX.HTM` on the read-only recovery
 volume, select the UF2 and confirm the source, even when the keyboard matches.
 
+## Updating the PH60 SC2 EVO over USB
+
+1. Connect the keyboard directly by USB. Open Link in a browser with WebHID,
+   unlock the keyboard if prompted and save pending changes.
+2. Open the firmware panel. Choose a release or the EVO UF2 file, review the
+   notes and confirm the update. Open builds do not verify publisher signatures.
+   Only install firmware from a source you trust.
+3. Keep Link open and leave USB power connected. Typing pauses while Init writes
+   the application. Link checks the result, restarts the keyboard and attempts
+   to reconnect. Wait for the original keyboard and the expected version.
+
+With a compatible Link, Elide application and Init bootloader, one confirmation
+starts the entire update. Init keeps the keyboard's USB identity during the
+handoff, so Link can reuse existing browser permission without mounting a
+recovery drive. Older installations or expired permissions may require you to
+select the bootloader in the browser. Choose the same keyboard if prompted.
+
+**Install a compatible Init separately to enable the same USB identity.**
+An application UF2 leaves Init unchanged. The application already running
+determines how the update starts. New support takes effect on your next update.
+
+**Do not disconnect power during a write.** There is one application slot.
+An interrupted write can leave no working application and there is no automatic
+rollback. To recover manually, hold Esc while plugging in USB and release it
+when the `ELIDE REC` drive appears. Open Link's recovery flow, authorize the
+bootloader and send the complete EVO UF2 again. If Link confirms the image
+was already committed, restart the keyboard instead.
+
 ## Adding a keyboard
 
 Reuse the controller directory and add a shield. Give each keyboard a unique

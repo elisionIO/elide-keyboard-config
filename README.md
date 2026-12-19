@@ -5,6 +5,17 @@ shield describes the elisionIO PH60 SC2 EVO ANSI keyboard.
 Its [Init settings](boards/shields/ph60_sc2_evo/bootloader.dtsi) select
 physical Esc for USB recovery.
 
+Use this branch with the matching Elide `all-the-features` application. Its
+EVO shield sets a 100 µs LED reset interval and defaults to the source-limited
+profile. The configured USB strip budget is 60 mA and the battery strip budget
+is 80 mA. Verify actual supply limits on hardware.
+
+The optional `source-limited.conf`, `usb-led-lab.conf` and `pwm-only-lab.conf`
+overlays are in `boards/shields/ph60_sc2_evo/`. Pass an absolute path through
+`-DEXTRA_CONF_FILE` in a separate build directory. The two lab profiles require
+independently verified LED power. See the matching firmware's
+`docs/LED-ENDURANCE.md` for the test conditions.
+
 ```dts
 boot-key = <0 0>;              /* Esc (row, column) */
 recovery-leds = <&led_strip>;  /* Light the boot key in REC */

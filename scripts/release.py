@@ -1,12 +1,14 @@
 """Version and Release metadata shared by the firmware build and GitHub Actions."""
 
 import argparse
-import hashlib
 import html
 import json
 import re
-import struct
-from pathlib import Path
+
+if __package__:
+    from .targets import inspect, targets, validate_matrix
+else:
+    from targets import inspect, targets, validate_matrix
 
 
 def version_for(event, version, run, attempt):
@@ -29,31 +31,23 @@ def version_for(event, version, run, attempt):
 
 def release_notes(version, config_sha, elide_sha, matrix, directory, changes=(), history=()):
     """Keep the machine-readable index in the body. Attach only the UF2 files."""
-    targets = []
-    for item in matrix["include"]:
-        asset = item["artifact-name"] + ".uf2"
-        data = (directory / asset).read_bytes()
-        target = {
-            "board": item["board"],
-            "asset": asset,
-            "bytes": len(data),
-            "sha256": hashlib.sha256(data).hexdigest(),
-        }
-        if item.get("shield") == "ph60_sc2_evo":
-            # The first UF2 block carries the same ELIM manifest as all other blocks.
-            # Init GET_APP_INFO reports this padded image digest, not the UF2 digest.
-            board, layout, rev, base, length, digest = struct.unpack_from(
-                "<IIH2xII32s", data, 32 + 256 + 4 + 8)
-            target.update(role="keyboard", shield=item["shield"], format="elim-v1",
-                          policy="open", boardId=board, layoutId=layout, hwRev=rev,
-                          appBase=base, imageBytes=length, imageSha256=digest.hex())
-        elif item["board"] == "elide_receiver" and not item.get("shield"):
-            target.update(role="receiver", format="uf2")
-        else:
-            raise ValueError("Define how Link identifies the new firmware target")
-        targets.append(target)
+    if not all(re.fullmatch(r"[a-f0-9]{40}", sha) for sha in (config_sha, elide_sha)):
+        raise ValueError("Expected immutable Config and Elide commits")
+    artifacts = []
+    if directory is not None:
+        validate_matrix(matrix["include"], "release")
+        approved = targets()
+        if {p.name for p in directory.iterdir()} != {t["asset"] for t in approved}:
+            raise ValueError("Unexpected or missing release artifact")
+        for target in approved:
+            package = directory / target["asset"]
+            if package.is_symlink() or not package.is_file():
+                raise ValueError("Expected a regular firmware file")
+            artifacts.append(dict(target, **inspect(package.read_bytes(), target, "release", version)))
+    elif matrix["include"]:
+        raise ValueError("Firmware directory required")
     index = {"schema": 1, "version": version, "configCommit": config_sha,
-             "elideCommit": elide_sha, "targets": targets, "changes": list(changes),
+             "elideCommit": elide_sha, "targets": artifacts, "changes": list(changes),
              "history": list(history)}
     lines = []
     for change in changes:
@@ -65,9 +59,9 @@ def release_notes(version, config_sha, elide_sha, matrix, directory, changes=(),
     payload = json.dumps(index, separators=(",", ":"), ensure_ascii=False)
     payload = payload.replace("<", r"\u003c").replace(">", r"\u003e")
     return (
-        f"Elide {version} for PH60 SC2 EVO and Elide Receiver.\n\n"
+        f"Elide {version}\n\n"
         "## 更新日志\n\n" + "\n".join(lines) + "\n\n"
-        "EVO requires Init layout 0x00020002. Older S140 keyboards need an SWD migration. "
+        "Use only a matching hardware revision and bootloader. Older S140 keyboards need an SWD migration. "
         "The receiver uses its own bootloader. Open packages are unsigned.\n\n"
         f"Config `{config_sha}` · Elide `{elide_sha}`\n\n"
         f"<!-- elide-ota-v1\n{payload}\n-->\n"

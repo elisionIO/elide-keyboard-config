@@ -16,6 +16,7 @@
     model = "elisionIO PH60 SC2 EVO";
 
     zephyr,user {
+        elide-product-id = "elisionio.evo";
         elide-wake-row = <2>;
         elide-wake-column = <12>;
         io-channels = <&adc 0>;

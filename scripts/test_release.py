@@ -2,9 +2,11 @@
 
 import hashlib
 import json
-import struct
+from targets import inspect, matrix, targets, validate_matrix, verify_artifact
+from uf2_fixture import fixture
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from changelog import collect, entries
@@ -12,6 +14,22 @@ from release import release_notes, version_for
 
 
 class ReleaseTest(unittest.TestCase):
+    def test_verify_collected_artifact_before_upload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "zephyr.uf2"
+            for profile in ("dev", "release"):
+                version = "" if profile == "dev" else "pre-12.2"
+                for row, target in zip(matrix(profile), targets(), strict=True):
+                    name = row["artifact-name"]
+                    path.write_bytes(fixture(target, profile, version))
+                    self.assertTrue(verify_artifact(path, name, profile, version)["sha256"])
+                    for invalid_name, invalid_version in [(name + "-other", version), (name, "pre-1.1")]:
+                        with self.assertRaises(ValueError):
+                            verify_artifact(path, invalid_name, profile, invalid_version)
+                    path.write_bytes(fixture(target, "dev" if profile == "release" else "release", version))
+                    with self.assertRaises(ValueError):
+                        verify_artifact(path, name, profile, version)
+
     def test_pr_never_gets_a_tag(self):
         self.assertEqual(version_for("pull_request", "1.2.3", "3", "2"), ("", ""))
 
@@ -129,28 +147,56 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual((index["changes"], index["history"]), (data["changes"], []))
         self.assertIn("本次发布未提供更新说明", self.published("pre-1.1", sha)["body"])
 
+    def test_requires_approved_matrix_and_actual_binary(self):
+        rows = matrix("release")
+        for bad in (rows[:-1], rows+rows, matrix("dev"),
+                    *([dict(rows[0], **change), *rows[1:]] for change in
+                      ({"shield": "test108"}, {"board": "unknown"}, {"revision": 2}))):
+            with self.assertRaises(ValueError):
+                validate_matrix(bad, "release")
+        for t in targets():
+            for offset in (0, 8, 12, 16, 20, 24, 28, 33, 56, 175, 288, 320, 508):
+                bad = fixture(t)
+                bad[offset] ^= 1
+                with self.subTest(offset=offset), self.assertRaises(ValueError):
+                    inspect(bad, t, "release", "pre-12.2")
+            for bad in (fixture(t, "dev"), fixture(t, version="0.3.0"),
+                        fixture(dict(t, hardwareRevision=t["hardwareRevision"] % 65535 + 1)), fixture(dict(t, productId="test.fullsize108"))):
+                with self.assertRaises(ValueError):
+                    inspect(bad, t, "release", "pre-12.2")
+
     def test_index_separates_receiver_from_init_and_distinguishes_hashes(self):
-        matrix = {"include": [
-            {"board": "elide_receiver", "artifact-name": "rx"},
-            {"board": "eio_core_v1", "shield": "ph60_sc2_evo", "artifact-name": "evo"},
-        ]}
-        block = bytearray(512)
-        digest = hashlib.sha256(b"image").digest()
-        struct.pack_into("<I4sHHIIHHII32sI", block, 288, 0x4d494544, b"ELIM", 1, 64,
-                         0x45490001, 0x20002, 1, 0, 0x1000, 256, digest, 0)
+        actual = targets()
+        self.check_index(actual)
+        extra = dict(actual[0], asset="Third.uf2", productId="example.extra")
+        expanded = [extra, *reversed(actual)]
+        with patch("targets.targets", return_value=expanded), patch("release.targets", return_value=expanded):
+            self.check_index(expanded)
+
+    def check_index(self, approved):
+        by_id = {(row["productId"], row["hardwareRevision"]): row for row in approved}
+        evo = by_id["elisionio.evo", 1]
+        receiver = by_id["elisionio.receiver", 1]
+        block = fixture(evo)
+        digest = hashlib.sha256(block[32:288]).digest()
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "rx.uf2").write_bytes(bytes(512))
-            (root / "evo.uf2").write_bytes(block)
-            notes = release_notes("pre-12.2", "a"*40, "b"*40, matrix, root)
+            for target in approved:
+                (root / target["asset"]).write_bytes(fixture(target))
+            notes = release_notes("pre-12.2", "a"*40, "b"*40, {"include": matrix("release")}, root)
+            (root / "test108.uf2").write_bytes(block)
+            with self.assertRaises(ValueError):
+                release_notes("pre-12.2", "a"*40, "b"*40, {"include": matrix("release")}, root)
         index = json.loads(notes.split("<!-- elide-ota-v1\n")[1].split("\n-->")[0])
         self.assertEqual(index["version"], "pre-12.2")
         self.assertEqual(index["elideCommit"], "b"*40)
         self.assertEqual(index["configCommit"], "a"*40)
-        rx, keyboard = index["targets"]
+        artifacts = {entry["asset"]: entry for entry in index["targets"]}
+        self.assertCountEqual([entry["asset"] for entry in index["targets"]], [t["asset"] for t in approved])
+        keyboard, rx = artifacts[evo["asset"]], artifacts[receiver["asset"]]
         self.assertEqual((rx["role"], rx["format"]), ("receiver", "uf2"))
         self.assertNotIn("boardId", rx)
-        self.assertEqual(keyboard["asset"], "evo.uf2")
+        self.assertEqual(keyboard["asset"], evo["asset"])
         self.assertEqual(keyboard["format"], "elim-v1")
         self.assertEqual((keyboard["boardId"], keyboard["layoutId"], keyboard["hwRev"]),
                          (0x45490001, 0x20002, 1))

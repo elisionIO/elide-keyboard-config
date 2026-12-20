@@ -1,5 +1,45 @@
 # elide-keyboard-config
 
+## Product registration
+
+The stable model ID lives in `zephyr,user` as `elide-product-id`. EVO reads
+the existing `hw-rev` from its Init target. The receiver declares
+`elide-hw-rev` next to its ID. Keep IDs unique, lowercase and namespaced
+(up to 31 ASCII bytes). Each hardware revision must be in 1–65535.
+Register each target explicitly in `scripts/products.py`. This does not
+authorize the product for Link or grant firmware update eligibility.
+
+Run `python3 scripts/test_products.py` and check the effective DTS and
+Kconfig with `python3 scripts/products.py --build path/to/build --zephyr path/to/zephyr`.
+Run `python3 scripts/test_hardware.py` for the projection checks. From the west
+workspace, pass one freshly built directory per registered target. The order
+of the builds does not affect the output.
+
+```sh
+python3 elide-keyboard-config/scripts/products.py --zephyr zephyr \
+  --build build-evo --build build-receiver --output candidate.json
+python3 elide-keyboard-config/scripts/products.py --zephyr zephyr \
+  --build build-evo --build build-receiver --check elide-link/products.lock.json
+```
+
+Schema 2 records the board repository HEAD and a content digest covering the
+board inputs, build matrix and projection scripts. For a source archive without
+Git metadata, supply the original full SHA with `--base-commit`. A draft can
+include uncommitted inputs. Rebuild and regenerate from the reviewed commit
+before release. A changed source revision requires review even if the geometry
+did not change. The check command never updates Link.
+
+Public keyboard data comes from the compiled DTS and Kconfig. Only matrix
+coordinates, geometry, strip indices, Caps Lock position and default bindings
+in physical key order are exported. Missing LEDs use index −1. The first static
+profile accepts unit 100, explicit rows, no strip or one LED per mapped key.
+Conditional declarations and complex LED links require a separate projection
+review. Never export pins, raw DTS files or unregistered test targets.
+Receiver registrations have no layout. Firmware and Link each check the
+candidate independently.
+
+## Hardware
+
 The controller is `eio_core_v1` (formerly PH Lite). The `ph60_sc2_evo`
 shield describes the elisionIO PH60 SC2 EVO ANSI keyboard.
 Its [Init settings](boards/shields/ph60_sc2_evo/bootloader.dtsi) select
@@ -142,20 +182,49 @@ Elide emits the Init manifest for keyboards. The receiver uses standard Zephyr U
 | Push to Config `main` | release | prerelease `pre-<run>.<attempt>` |
 | Manual `workflow_dispatch` on `main` | release | stable `v<version>` |
 
-The workflow resolves Elide to one commit before starting either build. A push to the
-separate Elide repository alone does not trigger this workflow. A preview is skipped
-if Config main has advanced. Previous tags are never moved or overwritten.
+The release column applies only with `publish: true` in `elide.lock.json`. Keep it
+false during coordinated integration. A pinned main push then builds and verifies
+artifacts only, and manual release is disabled. Enable publication in a reviewed
+change once the complete combination has passed acceptance.
+
+Review `elide.lock.json` with each firmware change. PRs may test the device-catalog
+candidate only at its reviewed Git tree. Before merging Config, run
+`python scripts/firmware_source.py --pin ../elide` against that clean, committed tree,
+review the resulting full commit and tree IDs and rerun the PR. All builds resolve
+the same locked commit and verify each actual UF2 before upload. A floating ref,
+changed tree or candidate on main stops the workflow before publication. For future
+upgrades pin the reviewed clean checkout again. Elide pushes alone do not publish.
+Previous tags are never moved or overwritten.
+
+Keep one entry per permanent ID in `product-ids.json`. A supported model can gain
+hardware revisions. When the last revision is withdrawn, retain its ID with role
+`reserved`. CI rejects removals, role changes and reuse against the base ledger.
 
 For a stable release, select **Actions → Build firmware → Run workflow** on `main`.
-Enter `MAJOR.MINOR.PATCH` and choose `main` or a full Elide commit SHA. To ship the
-sources tested in a preview, use its Elide SHA and verify that Config is still at its
-recorded commit. Use an Elide revision supporting `ELIDE_RELEASE_VERSION`. DeviceInfo
+Enter `MAJOR.MINOR.PATCH` and verify the Config commit matches the tested preview.
+Use an Elide revision supporting `ELIDE_RELEASE_VERSION`. DeviceInfo
 reports the preview tag or the stable version without the leading `v` (up to 15 bytes).
 
 Each GitHub Release has two UF2 assets. Its raw body contains a JSON index between
 `<!-- elide-ota-v1` and `-->` with the version, both commit IDs, target roles, asset names,
 sizes and SHA-256 hashes. For EVO it also records the ELIM identity, application base,
 padded length and image hash. The receiver uses a different bootloader.
+
+The [target registry](scripts/targets.py) has an explicit distribution list
+separate from hardware registration. Run `python3 scripts/targets.py` to
+inspect the Link update snapshot. Compare the selected entries in `build.yaml`
+with `python3 scripts/targets.py --matrix dev` or `--matrix release` by passing
+the corresponding JSON array on stdin. The matrix job rejects missing, duplicate,
+unknown and incorrectly named artifacts before a build starts.
+
+Release notes require the exact set of approved files and a matching
+`ELIDE_PRODUCT_1` record in each linked image. Use the matching Elide revision.
+Every block, application range, vector, chip, product, role, board, profile and
+reported version is checked. The Init keyboard also requires the linked partition
+record and a consistent ELIM tag and image digest. The receiver keeps its standard
+UF2 header. The older `scripts/catalog.py` feed remains scoped to EVO and
+performs the same byte checks before accepting a sidecar. Run
+`python3 -B -m unittest discover -s scripts -p 'test_*.py'` locally.
 
 Use the GitHub Releases API to read the stable channel from `releases/latest`. For
 previews, list non-draft prereleases and compare the numeric run and attempt in

@@ -31,46 +31,18 @@ POLICY = "open"
 MAX_RELEASES = 128
 MAX_DEV_ENTRIES = 8
 MAX_VERSION_LENGTH = 64
-BOARD_FRAGMENT = (
-    Path(__file__).resolve().parents[1]
-    / "boards/elisionio/eio_core_v1/eio_core_v1_bootloader.dtsi"
-)
+if __package__:
+    from .targets import inspect, targets
+else:
+    from targets import inspect, targets
 
-
-def read_board(fragment=BOARD_FRAGMENT):
-    """Read the board identity and application slot the catalog accepts packages for."""
-    text = re.sub(r"/\*[^*]*\*+(?:[^/*][^*]*\*+)*/|//[^\n]*", " ", fragment.read_text(encoding="utf-8"))
-    node = re.search(r"elide_bootloader:\s*bootloader\s*\{([^}]*)\}", text)
-    app = re.search(
-        r"app_partition:\s*partition@[0-9a-f]+\s*\{[^}]*reg\s*=\s*<\s*0x([0-9a-f]+)\s+0x([0-9a-f]+)\s*>",
-        text,
-    )
-    if not node or not app:
-        raise CatalogError(f"{fragment} has no bootloader node or application partition")
-    cells = {
-        key.replace("-", "_"): int(value, 16)
-        for key, value in re.findall(r"([a-z0-9-]+)\s*=\s*<\s*0x([0-9a-f]+)\s*>", node.group(1))
-    }
-    keyboard = (fragment.parents[2] / "shields/ph60_sc2_evo/bootloader.dtsi").read_text(encoding="utf-8")
-    cells.update({key.replace("-", "_"): int(value, 16)
-                  for key, value in re.findall(r"(keyboard-id|hw-rev)\s*=\s*<\s*0x([0-9a-f]+)\s*>", keyboard)})
-    if not {"controller_id", "keyboard_id", "hw_rev", "layout_id"} <= cells.keys():
-        raise CatalogError(f"{fragment} does not state the board identity")
-    return {
-        "board_id": (cells["controller_id"] << 16) | cells["keyboard_id"],
-        "hw_rev": cells["hw_rev"],
-        "layout_id": cells["layout_id"],
-        "app_base": int(app.group(1), 16),
-        "app_end": int(app.group(1), 16) + int(app.group(2), 16),
-    }
-
-
-BOARD = read_board()
-EIO_BOARD_ID = BOARD["board_id"]
-EIO_HW_REV = BOARD["hw_rev"]
-EIO_LAYOUT_ID = BOARD["layout_id"]
-MAX_PACKAGE_BYTES = (BOARD["app_end"] - BOARD["app_base"]) // 256 * 512
-
+# This legacy single-product feed has a fixed namespace. Share the reviewed
+# target and byte checks with the multi-product GitHub release index.
+TARGET = next(t for t in targets() if t["productId"] == "elisionio.evo" and t["hardwareRevision"] == 1)
+EIO_BOARD_ID = TARGET["boardId"]
+EIO_HW_REV = TARGET["hwRev"]
+EIO_LAYOUT_ID = TARGET["layoutId"]
+MAX_PACKAGE_BYTES = (TARGET["end"] - TARGET["appBase"]) * 2
 FILE_RE = re.compile(r"^firmware/[A-Za-z0-9][A-Za-z0-9_.-]*[.]uf2$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -127,7 +99,11 @@ def check_entry(entry):
         raise CatalogError(f"invalid dev version: {version!r}")
     if channel == "release" and not RELEASE_VERSION_RE.match(version):
         raise CatalogError(f"invalid release version: {version!r}")
-    if entry["policy"] not in ("open", "signed", "keyed"):
+    if any(entry.get(k) != v for k, v in TARGET.items() if k not in ("asset", "profile")):
+        raise CatalogError("catalog identity or target mismatch")
+    if entry["profile"] != channel or entry["file"] != file_of(channel, version):
+        raise CatalogError("catalog profile or path mismatch")
+    if entry["policy"] != POLICY:
         raise CatalogError(f"invalid policy: {entry['policy']!r}")
     for key in ("boardId", "hwRev", "layoutId", "bytes"):
         value = entry[key]
@@ -166,10 +142,9 @@ def check_state(root, entries, pending_add=(), pending_remove=()):
         if not path.is_file():
             raise CatalogError(f"file referenced by the catalog is missing: {entry['file']}")
         data = path.read_bytes()
-        if len(data) != entry["bytes"]:
-            raise CatalogError(f"{entry['file']} is {len(data)} bytes, the catalog says {entry['bytes']}")
-        if hashlib.sha256(data).hexdigest() != entry["sha256"]:
-            raise CatalogError(f"{entry['file']} does not match the sha256 in the catalog")
+        actual = inspect(data, TARGET, entry["profile"], entry["version"] if entry["profile"] == "release" else None)
+        if any(entry.get(k) != v for k, v in actual.items()):
+            raise CatalogError("catalog package metadata mismatch")
     firmware = root / "firmware"
     if firmware.is_dir():
         for path in sorted(firmware.rglob("*")):
@@ -221,17 +196,15 @@ def build_entry(args, package_bytes, sidecar):
     board = (sidecar.get("board_id"), sidecar.get("hw_rev"), sidecar.get("layout_id"))
     if board != (EIO_BOARD_ID, EIO_HW_REV, EIO_LAYOUT_ID):
         raise CatalogError(f"only PH60 SC2 EVO application packages are accepted, the sidecar reports {board}")
+    verified = inspect(package_bytes, TARGET, args.profile, args.version if args.profile == "release" else None)
+    if sidecar.get("image_sha256") != verified["imageSha256"]:
+        raise CatalogError("sidecar image_sha256 differs from image")
     return {
+        **{k: v for k, v in TARGET.items() if k != "asset"},
+        **verified,
         "version": args.version,
         "channel": args.channel,
-        "policy": POLICY,
-        "boardId": sidecar.get("board_id"),
-        "hwRev": sidecar.get("hw_rev"),
-        "layoutId": sidecar.get("layout_id"),
-        "bytes": len(package_bytes),
-        "sha256": digest,
         "file": file_of(args.channel, args.version),
-        "imageSha256": sidecar.get("image_sha256"),
         "elideCommit": args.elide_commit,
         "configCommit": args.config_commit,
         "profile": args.profile,
@@ -349,7 +322,7 @@ def parse_args(argv):
 def main(argv=None):
     try:
         return run(parse_args(argv))
-    except (CatalogError, OSError) as error:
+    except (CatalogError, OSError, ValueError) as error:
         print(f"catalog: {error}", file=sys.stderr)
         return 1
 

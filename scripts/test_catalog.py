@@ -16,10 +16,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import catalog
+from uf2_fixture import fixture
 
 
-def make_package(directory, name, size=2048):
-    data = bytes((index * 7 + 3) % 256 for index in range(size))
+def make_package(directory, name, profile='dev'):
+    data = fixture(catalog.TARGET, profile, '0.2.0')
     package = directory / name
     package.write_bytes(data)
     sidecar = Path(str(package) + ".json")
@@ -27,7 +28,7 @@ def make_package(directory, name, size=2048):
         json.dumps(
             {
                 "uf2_sha256": hashlib.sha256(data).hexdigest(),
-                "image_sha256": hashlib.sha256(name.encode()).hexdigest(),
+                "image_sha256": hashlib.sha256(data[32:288]).hexdigest(),
                 "mode": "open",
                 "board_id": catalog.EIO_BOARD_ID,
                 "hw_rev": catalog.EIO_HW_REV,
@@ -129,7 +130,18 @@ class CatalogTest(unittest.TestCase):
         self.assertFalse((self.root / "firmware/elide-ph60-sc2-evo-dev-pr1-run1.uf2").exists())
         self.assertIn("dev-pr1-run1", result["deleteTags"])
 
+    def test_rejects_tampering_even_with_matching_file_hash(self):
+        data = bytearray(self.package.read_bytes())
+        data[304] ^= 1
+        self.package.write_bytes(data)
+        sidecar = json.loads(self.sidecar.read_bytes())
+        sidecar["uf2_sha256"] = hashlib.sha256(data).hexdigest()
+        self.sidecar.write_text(json.dumps(sidecar))
+        self.assertEqual(self.run_catalog("dev.main.2")[0], 1)
+        self.assertEqual(list(self.root.iterdir()), [])
+
     def test_release_overwrite_requires_flag(self):
+        self.package, self.sidecar = make_package(self.pkg_dir, self.package.name, "release")
         code, _, _ = self.run_catalog("0.2.0", channel="release", profile="release")
         self.assertEqual(code, 0)
         code, _, err = self.run_catalog("0.2.0", channel="release", profile="release")

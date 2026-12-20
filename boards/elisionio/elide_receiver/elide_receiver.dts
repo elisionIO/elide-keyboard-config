@@ -8,6 +8,11 @@
     model = "elisionIO Elide Receiver";
     compatible = "elisionio,elide-receiver";
 
+    zephyr,user {
+        elide-product-id = "elisionio.receiver";
+        elide-hw-rev = <1>;
+    };
+
     chosen {
         zephyr,code-partition = &code_partition;
         zephyr,sram = &sram0;

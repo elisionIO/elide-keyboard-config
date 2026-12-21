@@ -45,7 +45,7 @@ shield describes the elisionIO PH60 SC2 EVO ANSI keyboard.
 Its [Init settings](boards/shields/ph60_sc2_evo/bootloader.dtsi) select
 physical Esc for USB recovery.
 
-Use this branch with the matching Elide `all-the-features` application. Its
+Use the firmware source reviewed in [elide.lock.json](elide.lock.json). The
 EVO shield sets a 100 µs LED reset interval and defaults to the source-limited
 profile. The configured USB strip budget is 60 mA and the battery strip budget
 is 80 mA. Verify actual supply limits on hardware.
@@ -92,8 +92,8 @@ migration of the boot chain and application before using this layout.
 The receiver below keeps its separate bootloader and addresses.
 Elide uses its own Settings keys and the PH60 SC2 EVO NVS record format.
 
-The keyboard provides USB NKRO and Raw HID configuration. Elide's BLE, ESB and combined
-profiles use this same board description. Fn is at matrix row 4, column 11. The arrow toggle is at row 3,
+The keyboard provides USB NKRO and Raw HID configuration. EVO requires USB,
+BLE and ESB together, including on SCI builds. Fn is at matrix row 4, column 11. The arrow toggle is at row 3,
 column 13.
 The RGB strip uses the layout's LED order and starts off with fresh Settings. The native LIS2DH
 driver uses a GPIO power domain. Tap and carry guard can enable sampling. Enter at row 2,
@@ -108,13 +108,14 @@ The receiver has its own boot layout. Both boards use the same Settings boundari
 | Hold | Key | Action |
 | --- | --- | --- |
 | Fn | Z / R | Toggle RGB / restart |
-| Fn + B | Tab / Q / W / E | Toggle output / BLE / 2.4G / USB |
-| Fn + B | 1 through 5 / Backspace | Select BLE profile / clear its bond |
+| Fn + B | Tab | Toggle USB and the last explicitly selected wireless target |
+| Fn + B | 1 through 6 | Select a numbered target directly. Default 1 is the receiver, 2 through 6 are ordinary BLE hosts |
+| Fn + B | Backspace twice, 350–3000 ms apart | Forget only the active BLE typing host |
 | Fn + B | R / Enter | Enter the board UF2 bootloader / soft off when Enter is released, on battery or USB |
 | Fn + X | U / I, O / P, [ / ] | Adjust hue, saturation and effect |
 | Fn + X | J / K, L / ; | Adjust brightness and speed |
 
-The combined profile supports all three output selections. RGB shortcuts apply changes in RAM.
+Q, W and E are blocked on the wireless layer. RGB shortcuts apply changes in RAM.
 
 ## Build with Elide
 
@@ -124,13 +125,27 @@ Run the following from the west workspace root in PowerShell.
 
 ```powershell
 $boardRoot = (Resolve-Path ./elide-keyboard-config).Path
-west build -b eio_core_v1 -s elide -d build-evo -- -DSHIELD=ph60_sc2_evo "-DBOARD_ROOT=$boardRoot"
+west build -b eio_core_v1 -s elide -d build-evo -- -DSHIELD=ph60_sc2_evo "-DBOARD_ROOT=$boardRoot" -DEXTRA_DTC_FLAGS=-Eno-name_properties
 west build -b elide_receiver -s elide -d build-receiver -- "-DBOARD_ROOT=$boardRoot"
+python -B elide/tests/check_native.py build-evo build-receiver
+python -B elide-keyboard-config/scripts/products.py --build build-evo --build build-receiver --zephyr zephyr
 ```
 
 Use matching Elide and Init revisions. Elide builds one `zephyr/zephyr.uf2` per
 target. For an open Init device, open `INDEX.HTM` on the read-only recovery
 volume, select the UF2 and confirm the source, even when the keyboard matches.
+
+### Isolated S140 hardware
+
+The [S140 inputs](lab/s140/) are restricted to the dedicated EVO and Pro Micro
+test hardware. From the matching Elide checkout, follow `docs/RF-LAB.md` to
+fetch the optional `sci` dependencies and build both roles. The firmware selects
+the appropriate overlay and configuration with `-DELIDE_S140=ON`, an explicit
+`ELIDE_SCI_SLOT`, this repository as `BOARD_ROOT` and a preview version.
+Both S140 images start at `0x26000`. Scratch settings begin at `0xd4000` for
+EVO or `0x88000` for Pro Micro. Never mix these images with the Init layout.
+The Pro Micro reports `lab.promicro@1`. Neither lab build belongs in
+`build.yaml`, the product snapshot or the release registry.
 
 ## Updating the PH60 SC2 EVO over USB
 
@@ -187,11 +202,25 @@ false during coordinated integration. A pinned main push then builds and verifie
 artifacts only, and manual release is disabled. Enable publication in a reviewed
 change once the complete combination has passed acceptance.
 
-Review `elide.lock.json` with each firmware change. PRs may test the device-catalog
-candidate only at its reviewed Git tree. Before merging Config, run
+Review `elide.lock.json` with each firmware change. A PR may test only the
+reviewed Git tree of the `refactor/connection-management` candidate or a
+fully pinned commit. During local review, run
+`python -B scripts/firmware_source.py --candidate-tree ../elide` from this
+repository and compare its output with `tree`. This previews tracked changes
+and new, nonignored files using a temporary index and temporary object store.
+It leaves the actual index and the lock unchanged. Review the complete diff
+before replacing the tree. CI requires that same tree to be reachable on the
+firmware candidate branch. An uncommitted local tree cannot run in remote CI.
+The EVO matrix entry also runs the firmware host suite, controller and USB
+fault drivers and local wire checks against that same checkout. The full
+Link replay remains a separate cross-repository check using Link's vectors.
+
+Before merging Config, run
 `python scripts/firmware_source.py --pin ../elide` against that clean, committed tree,
-review the resulting full commit and tree IDs and rerun the PR. All builds resolve
-the same locked commit and verify each actual UF2 before upload. A floating ref,
+review the resulting full commit and tree IDs and rerun the PR. If merging Elide
+changes the commit, pin the final source and recheck the tree. The matrix resolves
+one commit, then each job verifies its own checkout, selected modules,
+device tree and UF2 before upload. An unapproved branch,
 changed tree or candidate on main stops the workflow before publication. For future
 upgrades pin the reviewed clean checkout again. Elide pushes alone do not publish.
 Previous tags are never moved or overwritten.

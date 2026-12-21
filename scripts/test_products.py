@@ -34,6 +34,7 @@ class ProductTest(unittest.TestCase):
                                     snapshot(ids, None)["layouts"]["elisionio.evo@1"]["sha256"])
 
     def test_registered_hardware(self):
+        self.assertNotIn(("lab.promicro", 1), self.hardware)
         self.assertEqual(self.evo, {
             "productId": "elisionio.evo", "role": "keyboard", "hardwareRevision": 1,
             "board": "eio_core_v1/nrf52840", "label": "PH60 SC2 EVO",

@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: MIT */
+/* Dedicated S140 EVO units only. Keep scratch settings inside the old
+ * application window, separate from the normal settings and bootloader. */
+&elide_bootloader { status = "disabled"; };
+&uicr {
+    /delete-property/ nfct-pins-as-gpios;
+    /delete-property/ gpio-as-nreset;
+};
+&flash0 {
+    /delete-node/ partitions;
+    partitions {
+        compatible = "fixed-partitions";
+        #address-cells = <1>;
+        #size-cells = <1>;
+        reserved_partition: partition@0 { reg = <0 0x26000>; };
+        app_partition: partition@26000 { reg = <0x26000 0xae000>; };
+        settings_partition: partition@d4000 { reg = <0xd4000 0x8000>; };
+        partition@dc000 { reg = <0xdc000 0x18000>; read-only; };
+        boot_partition: partition@f4000 { reg = <0xf4000 0xc000>; };
+    };
+};

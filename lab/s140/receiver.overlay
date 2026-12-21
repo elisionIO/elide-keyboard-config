@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: MIT */
+/* Dedicated SCI Pro Micro with nice!nano S140 v6. No public registration. */
+/ {
+    chosen {
+        zephyr,settings-partition = &storage_partition;
+        zephyr,code-partition = &code_partition;
+    };
+    zephyr,user {
+        elide-product-id = "lab.promicro";
+        elide-hw-rev = <1>;
+    };
+};
+&uicr {
+    /delete-property/ nfct-pins-as-gpios;
+    /delete-property/ gpio-as-nreset;
+};
+&flash0 {
+    /delete-node/ partitions;
+    partitions {
+        compatible = "fixed-partitions";
+        #address-cells = <1>;
+        #size-cells = <1>;
+        reserved_partition: partition@0 { reg = <0 0x26000>; };
+        code_partition: partition@26000 { reg = <0x26000 0x62000>; };
+        storage_partition: partition@88000 { reg = <0x88000 0x8000>; };
+        partition@90000 { reg = <0x90000 0x64000>; read-only; };
+        boot_partition: partition@f4000 { reg = <0xf4000 0xc000>; };
+    };
+};

@@ -48,6 +48,7 @@ jobs:
           python3 scripts/test_products.py
           python3 scripts/test_catalog.py
           python3 scripts/test_hardware.py
+          python3 scripts/test_wireless_keymap.py
           python3 scripts/release.py --event "$GITHUB_EVENT_NAME" --version "$VERSION" \
             --run "$GITHUB_RUN_NUMBER" --attempt "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 
@@ -118,6 +119,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Verify the checked-out firmware against the reviewed tree
+        env:
+          ELIDE_SHA: ${{ needs.matrix.outputs.elide_sha }}
+        run: python3 -B scripts/firmware_source.py --verify-checkout elide "$ELIDE_SHA"
+
       - name: Cache Zephyr SDK
         id: sdk
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -180,6 +186,7 @@ jobs:
           west update
           west packages pip --install --ignore-venv-check
           pip install protobuf==5.29.6 grpcio-tools==1.68.0 grpcio==1.86.0
+          python3 -B elide/tests/sci_profile_test.py
 
       - name: West build
         env:
@@ -196,9 +203,27 @@ jobs:
             ${KEYBOARD:+-DSHIELD="$KEYBOARD"} \
             -DELIDE_PROFILE="${{ matrix.profile }}" \
             -DELIDE_RELEASE_VERSION="$VERSION" \
+            -DEXTRA_DTC_FLAGS=-Eno-name_properties \
             -Dnanopb_PROTOC_PATH="$GITHUB_WORKSPACE/modules/lib/nanopb/generator/protoc" \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          python3 elide/tests/check_native.py "build-${{ matrix.artifact-name }}"
           python3 scripts/products.py --build "build-${{ matrix.artifact-name }}" --zephyr zephyr
+
+      - name: Check connection recovery and receiver delivery once per firmware revision
+        if: matrix.shield == 'ph60_sc2_evo'
+        working-directory: elide
+        env:
+          EVO_BUILD: ${{ github.workspace }}/build-${{ matrix.artifact-name }}
+        run: |
+          set -euo pipefail
+          python3 -B tests/transport_runtime_test.py
+          python3 -B tests/sci_input_test.py
+          export ZEPHYR_BASE="$GITHUB_WORKSPACE/zephyr"
+          python3 -B tests/connection_state_test.py
+          cmake -S tests -B "$RUNNER_TEMP/connection-tests" -G Ninja
+          cmake --build "$RUNNER_TEMP/connection-tests" --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/connection-tests" --output-on-failure
+          bash tests/target_wire.sh "$EVO_BUILD" "$GITHUB_WORKSPACE/modules/lib/nanopb" --local
 
       - name: Collect firmware
         env:

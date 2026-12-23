@@ -46,7 +46,6 @@ jobs:
           python3 scripts/test_firmware_source.py
           python3 scripts/test_release.py
           python3 scripts/test_products.py
-          python3 scripts/test_catalog.py
           python3 scripts/test_hardware.py
           python3 scripts/test_wireless_keymap.py
           python3 scripts/release.py --event "$GITHUB_EVENT_NAME" --version "$VERSION" \

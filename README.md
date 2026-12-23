@@ -197,10 +197,11 @@ Elide emits the Init manifest for keyboards. The receiver uses standard Zephyr U
 | Push to Config `main` | release | prerelease `pre-<run>.<attempt>` |
 | Manual `workflow_dispatch` on `main` | release | stable `v<version>` |
 
-The release column applies only with `publish: true` in `elide.lock.json`. Keep it
-false during coordinated integration. A pinned main push then builds and verifies
-artifacts only, and manual release is disabled. Enable publication in a reviewed
-change once the complete combination has passed acceptance.
+The release column applies only with `publish: true` in `elide.lock.json`. The
+current reviewed lock enables publication. Keep it false during a future
+coordinated integration where builds must run without producing a Release. A
+pinned main push then builds and verifies artifacts only, and manual release is
+disabled until a reviewed change re-enables it.
 
 Review `elide.lock.json` with each firmware change. A PR may test only the
 reviewed Git tree of the `refactor/connection-management` candidate or a
@@ -251,8 +252,7 @@ Release notes require the exact set of approved files and a matching
 Every block, application range, vector, chip, product, role, board, profile and
 reported version is checked. The Init keyboard also requires the linked partition
 record and a consistent ELIM tag and image digest. The receiver keeps its standard
-UF2 header. The older `scripts/catalog.py` feed remains scoped to EVO and
-performs the same byte checks before accepting a sidecar. Run
+UF2 header. Run
 `python3 -B -m unittest discover -s scripts -p 'test_*.py'` locally.
 
 Use the GitHub Releases API to read the stable channel from `releases/latest`. For

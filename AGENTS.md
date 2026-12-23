@@ -42,10 +42,8 @@ west build -b elide_receiver -s elide -d build-receiver -- "-DBOARD_ROOT=$boardR
 | `build.yaml` | 构建矩阵包含主控板、键盘 shield、profile与 artifact 名 |
 | `.github/workflows/build.yml` | `matrix` 固定源码、版本和目标，`build` 编译，`publish` 在所有目标成功后发布 |
 | `scripts/release.py` | 生成设备版本、标签和供 Link 读取的 Release 正文。测试命令为 `python scripts/test_release.py` |
-| `scripts/catalog.py` | 维护 `releases.json` 与 `firmware/`（包策略固定 `open`），只用标准库；当前没有 workflow 调用它 |
-| `scripts/test_catalog.py` | `catalog.py` 的本地回归测试，`python scripts/test_catalog.py` |
 
-PR 编译 dev，核对实际 UF2 后上传 artifact。Elide 源码由 `elide.lock.json` 锁定，候选分支仅允许 PR 按精确 Git 树验证，合并前必须固定完整提交并重新验证。跨仓联调保持 `publish: false`，固定提交后 main 只构建并验证，不发版。审核开放发布后，Config 的 main 推送使用 release 配置发布 `pre-<run>.<attempt>` 预览版。手动从 main 运行并填写 `MAJOR.MINOR.PATCH` 发布正式版 `v<version>`。两种渠道共用 15 字节设备版本限制。已存在的标签不可覆盖。
+PR 编译 dev，核对实际 UF2 后上传 artifact。Elide 源码由 `elide.lock.json` 锁定，候选分支仅允许 PR 按精确 Git 树验证，合并前必须固定完整提交并重新验证。当前锁点发布开放：Config 的 main 推送使用 release 配置发布 `pre-<run>.<attempt>` 预览版。手动从 main 运行并填写 `MAJOR.MINOR.PATCH` 发布正式版 `v<version>`。两种渠道共用 15 字节设备版本限制。已存在的标签不可覆盖。
 
 前提：仓库 secret 里有 `EIO_APP_CLIENT_ID` 与 `EIO_APP_PRIVATE_KEY`（GitHub App，装在 `elisionIO/elide` 上，Contents: Read），`build` 用它签发的只读 token 检出 elide。`publish` 只用 workflow 自带的 `GITHUB_TOKEN`，job 级 `contents: write`，不引入签名密钥或 PAT。
 
